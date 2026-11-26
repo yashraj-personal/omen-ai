@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'OMEN AI',
     short_name: 'OMEN',
-    description: 'Your AI. Your Best Friend. Your Space.',
+    description: 'A personal AI chat site by Yash, with chat history saved in your browser.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

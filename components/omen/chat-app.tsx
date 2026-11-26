@@ -1,6 +1,7 @@
 'use client'
 
 import { ArrowDown, Ghost, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
+import { ThemeToggle } from '@/components/omen/theme-toggle'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -130,6 +131,7 @@ export function ChatApp() {
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground"><Ghost className="size-3" /> Temporary</span>
             )}
           </div>
+          <ThemeToggle />
           <button type="button" onClick={() => store.newChat()} aria-label="New chat" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
           </button>

@@ -1,5 +1,5 @@
-const CACHE = 'omen-shell-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/mascot/omen-main.webp', '/mascot/omen-loader.webp', '/mascot/omen-coder.webp']
+const CACHE = 'omen-shell-v2'
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/apple-icon.png', '/mascot/omen-main.webp', '/mascot/omen-loader.webp', '/mascot/omen-coder.webp']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -18,7 +18,17 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/')))
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone()
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)))
+          }
+          return response
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/'))),
+    )
     return
   }
   if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/mascot/') || url.pathname.startsWith('/icons/')) {

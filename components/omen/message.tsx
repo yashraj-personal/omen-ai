@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { AlertTriangle, Check, Copy, FileText, Globe, ImageIcon, Pencil, RefreshCw, Shuffle } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo, useState } from 'react'
@@ -8,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/types/chat'
 import { Markdown } from './markdown'
-import { OmenMascot, OmenWheel } from './mascot'
+import { OmenWheel } from './mascot'
 
 const providerLabel = (p?: string) => (p === 'gemini' ? 'Gemini' : p === 'cloudflare' ? 'Cloudflare AI' : '')
 
@@ -80,7 +81,14 @@ export const MessageItem = memo(function MessageItem({
       {!isUser && (
         <div className="mt-1 hidden shrink-0 sm:block">
           <div className="glass flex size-9 items-center justify-center overflow-hidden rounded-xl">
-            <OmenMascot size={30} />
+            <Image
+              src="/THIS%20PHOTO%20WE%20WILL%20SEE%20WHEN%20CHATTING%20EITH%20THE%20AI.jpg"
+              alt="OMEN AI peeking over a laptop"
+              width={36}
+              height={36}
+              className="size-9 object-cover"
+              draggable={false}
+            />
           </div>
         </div>
       )}

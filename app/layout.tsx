@@ -2,7 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono, Noto_Sans_Devanagari } from 'next/font/google'
 import { ThemeProvider } from '@/components/omen/theme-provider'
-import { Toaster } from 'sonner'
+import { ThemedToaster } from '@/components/omen/themed-toaster'
 import { ServiceWorkerRegister } from '@/components/omen/sw-register'
 import 'katex/dist/katex.min.css'
 import './globals.css'
@@ -12,8 +12,8 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600'], variable: '--font-devanagari' })
 
 export const metadata: Metadata = {
-  title: 'OMEN AI — Your AI. Your Best Friend. Your Space.',
-  description: 'OMEN AI is a free, private AI companion that talks in English, Hindi and Hinglish. Chats stay on your device.',
+  title: 'OMEN AI — Personal AI chat by Yash',
+  description: 'A personal AI chat site by Yash. Chat history is saved in your browser; prompts are sent to the selected AI service.',
   applicationName: 'OMEN AI',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'OMEN AI', statusBarStyle: 'black-translucent' },
@@ -28,10 +28,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#050914' },
-    { media: '(prefers-color-scheme: light)', color: '#eef3fb' },
-  ],
+  themeColor: '#050914',
+  colorScheme: 'dark',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -42,9 +40,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} ${devanagari.variable}`}>
       <body className="font-sans">
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange storageKey="omen-theme">
           {children}
-          <Toaster position="top-center" theme="system" toastOptions={{ className: 'glass-strong !text-foreground !rounded-2xl' }} />
+          <ThemedToaster />
           <ServiceWorkerRegister />
         </ThemeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
