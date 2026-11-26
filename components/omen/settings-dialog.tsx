@@ -34,7 +34,7 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]['id']
 
 const PERSONALITIES: { id: PersonalityId; label: string; desc: string }[] = [
-  { id: 'best-friend', label: 'Best Friend', desc: 'Warm, casual, supportive' },
+  { id: 'best-friend', label: 'Friendly', desc: 'Warm, conversational, and supportive' },
   { id: 'professional', label: 'Professional', desc: 'Concise and polished' },
   { id: 'study', label: 'Study Assistant', desc: 'Step-by-step teaching' },
   { id: 'coding', label: 'Coding Assistant', desc: 'Senior pair-programmer' },
@@ -286,8 +286,8 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
         <div className="flex items-center gap-4">
           <OmenMascot size={72} float />
           <div className="text-sm">
-            <p className="font-medium">Your AI. Your Best Friend. Your Space.</p>
-            <p className="text-muted-foreground">Powered by Cloudflare Workers AI and Google Gemini free tiers with automatic fallback. Zero-cost by design.</p>
+            <p className="font-medium">A personal AI chat site by Yash.</p>
+            <p className="text-muted-foreground">Chat history is saved in this browser. Messages are sent to the configured AI service for replies, which requires an internet connection.</p>
           </div>
         </div>
       </Card>

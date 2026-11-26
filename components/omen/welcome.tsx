@@ -29,7 +29,7 @@ export function Welcome({ name, coding, onPick, children }: { name: string; codi
           {greeting()}{name ? `, ${name}` : ''}
         </h1>
         <p className="mx-auto mt-3 max-w-md text-pretty text-muted-foreground">
-          Your AI. Your Best Friend. Your Space. Talk in English, हिंदी or Hinglish — your chats stay on this device.
+          Ask in English, हिंदी, or Hinglish. Your chat history is saved in this browser; prompts are sent to the selected AI service to generate replies.
         </p>
       </motion.div>
 

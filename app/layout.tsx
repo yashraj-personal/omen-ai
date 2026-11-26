@@ -12,8 +12,8 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600'], variable: '--font-devanagari' })
 
 export const metadata: Metadata = {
-  title: 'OMEN AI — Your AI. Your Best Friend. Your Space.',
-  description: 'OMEN AI is a free, private AI companion that talks in English, Hindi and Hinglish. Chats stay on your device.',
+  title: 'OMEN AI — Personal AI chat by Yash',
+  description: 'A personal AI chat site by Yash. Chat history is saved in your browser; prompts are sent to the selected AI service.',
   applicationName: 'OMEN AI',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'OMEN AI', statusBarStyle: 'black-translucent' },

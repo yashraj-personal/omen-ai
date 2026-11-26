@@ -16,17 +16,17 @@ export default function PrivacyPage() {
 
         <div className="mt-8 flex flex-col gap-6 text-sm leading-7 text-muted-foreground">
           <section>
-            <h2 className="text-base font-semibold text-foreground">Who we are</h2>
-            <p className="mt-2">OMEN AI is a browser-based chat app created by Yash. It does not require an OMEN account.</p>
+            <h2 className="text-base font-semibold text-foreground">About this site</h2>
+            <p className="mt-2">This is a personal AI chat site built by Yash. You can use it without signing up or creating an account.</p>
           </section>
           <section>
-            <h2 className="text-base font-semibold text-foreground">Information stored on your device</h2>
-            <p className="mt-2">Your conversations, memories, profile details, and app settings are stored in browser storage on your device. They are not synced to an OMEN account. Temporary chats are not saved as regular conversation history. Clearing the site data in your browser may permanently remove local chats and settings.</p>
+            <h2 className="text-base font-semibold text-foreground">What stays in your browser</h2>
+            <p className="mt-2">Saved conversations, memories, profile details, and settings are kept in browser storage on your device. They are not synced to an account. Temporary chats are not saved as regular conversation history. Clearing this site&apos;s browser data can permanently remove your saved chats and settings.</p>
           </section>
           <section>
             <h2 className="text-base font-semibold text-foreground">Information processed to answer you</h2>
             <p className="mt-2">When you send a chat message, OMEN&apos;s application server receives the conversation context needed to generate a reply. This can include your message, earlier messages in that conversation, any attachment you chose to send, and enabled personalization details such as saved memories or custom instructions. The server passes this information to the AI provider configured for the deployment, such as Cloudflare Workers AI or Gemini. Those providers process the request under their own privacy and retention terms. Do not submit information you are not comfortable sharing with the selected provider.</p>
-            <p className="mt-2">OMEN does not currently save chat transcripts to an OMEN server or forward chats, prompts, attachments, or support requests to Yash by email.</p>
+            <p className="mt-2">The site does not automatically email your chats, prompts, or attachments to Yash. If you choose to contact him, your email app sends only the message you write; chat history is not attached.</p>
           </section>
           <section>
             <h2 className="text-base font-semibold text-foreground">Search and voice</h2>
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
           </section>
           <section>
             <h2 className="text-base font-semibold text-foreground">Contact</h2>
-            <p className="mt-2">For privacy questions, contact Yash through the <Link href="/support" className="text-primary underline underline-offset-4 hover:text-foreground">Support page</Link>. The Support page opens Instagram; it does not submit a form or automatically email your conversations.</p>
+            <p className="mt-2">For privacy questions, email Yash at <a href="mailto:yashcreatestech@gmail.com" className="text-primary underline underline-offset-4 hover:text-foreground">yashcreatestech@gmail.com</a> or visit the <Link href="/support" className="text-primary underline underline-offset-4 hover:text-foreground">Contact page</Link>. Email opens in your mail app; your chat history is not attached automatically.</p>
           </section>
         </div>
       </article>
