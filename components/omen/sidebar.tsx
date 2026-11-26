@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Ghost, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -154,6 +155,15 @@ export function Sidebar({
             <p className="px-3 py-2 text-sm text-muted-foreground">{query ? 'No chats match your search.' : 'No chats yet. Say hi!'}</p>
           )}
         </section>
+      </nav>
+
+      <nav aria-label="Support and legal" className="flex items-center justify-center gap-x-3 px-1 text-[11px] text-muted-foreground">
+        <Link href="/support" className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Support</Link>
+        <Link href="/privacy" className="rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Privacy Policy</Link>
+        <a href="https://instagram.com/c0deryash" target="_blank" rel="noopener noreferrer" aria-label="Yash on Instagram (opens in a new tab)" className="inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <img src="https://thesvg.org/icons/instagram/default.svg" alt="" aria-hidden="true" className="size-3" />
+          Yash
+        </a>
       </nav>
 
       <button
