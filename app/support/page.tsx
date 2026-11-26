@@ -33,6 +33,9 @@ export default function SupportPage() {
         >
           Contact Yash on Instagram
         </a>
+        <p className="max-w-md text-xs leading-5 text-muted-foreground">
+          This page does not submit a ticket or email your chat history. Contact Yash directly through Instagram, and avoid sharing passwords or other sensitive information.
+        </p>
         <p className="text-sm text-muted-foreground">
           Enjoying OMEN AI?{' '}
           <a href="https://instagram.com/c0deryash" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
