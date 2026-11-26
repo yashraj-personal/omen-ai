@@ -64,4 +64,5 @@ export interface Settings {
   accent: Accent
   temperature: number
   webSearch: boolean
+  chatSounds: boolean
 }

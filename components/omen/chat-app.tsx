@@ -25,6 +25,30 @@ export function ChatApp() {
   const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
   const [atBottom, setAtBottom] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const replySoundState = useRef<{ chatId: string; messageId: string; status?: string } | null>(null)
+  const hasObservedInitialReply = useRef(false)
+
+  const playSound = useCallback((name: string) => {
+    if (!settings.chatSounds) return
+    const audio = new Audio(`/sounds/${encodeURIComponent(name)}`)
+    void audio.play().catch(() => {})
+  }, [settings.chatSounds])
+
+  const startNewChat = (temporary = false) => {
+    if (active.messages.length > 0) playSound('WHEN CHAT ENDS.mp3')
+    playSound('WE WE ENTER A CHAT.mp3')
+    store.newChat(temporary)
+  }
+
+  const selectChat = (id: string) => {
+    if (id === store.activeId) {
+      closeNav()
+      return
+    }
+    if (active.messages.length > 0) playSound('WHEN CHAT ENDS.mp3')
+    playSound('WE WE ENTER A CHAT.mp3')
+    store.selectChat(id)
+  }
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     const el = scrollRef.current
@@ -35,6 +59,26 @@ export function ChatApp() {
   useEffect(() => {
     if (atBottom) scrollToBottom('auto')
   }, [lastContent, active.messages.length, atBottom, scrollToBottom])
+
+  useEffect(() => {
+    if (!store.ready) return
+    const lastMessage = active.messages.at(-1)
+    const current = { chatId: active.id, messageId: lastMessage?.id ?? '', status: lastMessage?.status }
+    const previous = replySoundState.current
+
+    if (!hasObservedInitialReply.current) {
+      hasObservedInitialReply.current = true
+    } else if (
+      previous?.chatId === current.chatId &&
+      previous.messageId === current.messageId &&
+      previous.status === 'streaming' &&
+      current.status === 'done'
+    ) {
+      playSound('EVERYTIME WE CHAT WHEN HIS REPLY COMES.mp3')
+    }
+
+    replySoundState.current = current
+  }, [active.id, active.messages, playSound, store.ready])
 
   useEffect(() => {
     setAtBottom(true)
@@ -48,9 +92,9 @@ export function ChatApp() {
       conversations={store.conversations}
       activeId={store.activeId}
       userName={settings.userName}
-      onNew={() => { store.newChat(); closeNav() }}
-      onTemporary={() => { store.newChat(true); closeNav() }}
-      onSelect={(id) => { store.selectChat(id); closeNav() }}
+      onNew={() => { startNewChat(); closeNav() }}
+      onTemporary={() => { startNewChat(true); closeNav() }}
+      onSelect={selectChat}
       onRename={store.renameChat}
       onPin={store.togglePin}
       onDelete={store.removeChat}
@@ -132,7 +176,7 @@ export function ChatApp() {
             )}
           </div>
           <ThemeToggle />
-          <button type="button" onClick={() => store.newChat()} aria-label="New chat" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
           </button>
         </header>

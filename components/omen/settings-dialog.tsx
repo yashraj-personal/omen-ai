@@ -252,14 +252,21 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
       </Card>
     ),
     voice: (
-      <Card title="Voice input" description="Uses your browser's built-in speech recognition. Free, no keys needed.">
-        <Segmented
-          label="Voice language"
-          value={settings.voiceLang}
-          onChange={(v) => set({ voiceLang: v })}
-          options={[{ value: 'auto', label: 'Auto' }, { value: 'en-IN', label: 'English (IN)' }, { value: 'hi-IN', label: 'हिंदी' }, { value: 'en-US', label: 'English (US)' }]}
-        />
-      </Card>
+      <>
+        <Card title="Voice input" description="Uses your browser's built-in speech recognition. Free, no keys needed.">
+          <Segmented
+            label="Voice language"
+            value={settings.voiceLang}
+            onChange={(v) => set({ voiceLang: v })}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'en-IN', label: 'English (IN)' }, { value: 'hi-IN', label: 'हिंदी' }, { value: 'en-US', label: 'English (US)' }]}
+          />
+        </Card>
+        <Card title="Chat sounds" description="Play the provided sounds when chats start, end, and OMEN replies.">
+          <Row label="Enable chat sounds" hint="Sound playback follows your browser's audio permissions.">
+            <Switch checked={settings.chatSounds} onCheckedChange={(v) => set({ chatSounds: v })} aria-label="Enable chat sounds" />
+          </Row>
+        </Card>
+      </>
     ),
     data: (
       <>
