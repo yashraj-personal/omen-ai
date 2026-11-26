@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { exportAllData } from '@/lib/db'
 import { downloadJson } from '@/lib/export'
 import { GATEWAY_URL, fetchStatus } from '@/lib/gateway-client'
+import { GEMINI_MODELS } from '@/lib/gateway/gemini-models'
 import { cn } from '@/lib/utils'
 import type { OmenStore } from '@/hooks/use-omen'
 import type { Accent, Settings } from '@/types/chat'
@@ -55,7 +56,6 @@ const ACCENTS: { id: Accent; color: string }[] = [
 ]
 
 const CF_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct']
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
 
 async function optimizeProfilePhoto(file: File) {
   const supportedTypes = ['image/jpeg', 'image/png', 'image/webp']
@@ -120,7 +120,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
   )
 }
 
-function ModelSelect({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
+function ModelSelect({ id, value, options, onChange }: { id: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="glass-input h-10 w-full rounded-xl px-3 font-mono text-sm outline-none">
       {(options.includes(value) ? options : [value, ...options]).map((m) => (
