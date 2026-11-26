@@ -317,6 +317,16 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
           </nav>
           <div key={section} className="scrollbar-thin flex-1 animate-in fade-in slide-in-from-bottom-1 space-y-3 overflow-y-auto p-4 duration-300">
             {content[section]}
+            <a
+              href="https://instagram.com/c0deryash"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Made by Yash. Visit Yash on Instagram (opens in a new tab)."
+              className="flex w-fit items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img src="https://thesvg.org/icons/instagram/default.svg" alt="" aria-hidden="true" className="size-4" />
+              <span>Made by Yash</span>
+            </a>
           </div>
         </div>
       </DialogContent>
