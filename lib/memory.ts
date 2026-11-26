@@ -8,13 +8,15 @@ function tokens(text: string) {
 
 /** Rank saved memories by keyword overlap with the current message. */
 export function relevantMemories(memories: Memory[], query: string, limit = 6) {
-  if (memories.length <= limit) return memories.map((m) => m.text)
-  const q = new Set(tokens(query))
+  const queryTokens = new Set(tokens(query))
+  if (!queryTokens.size || limit <= 0) return []
+
   return memories
-    .map((m) => ({ m, score: tokens(m.text).filter((t) => q.has(t)).length + 0.01 }))
+    .map((memory) => ({ memory, score: tokens(memory.text).filter((token) => queryTokens.has(token)).length }))
+    .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(({ m }) => m.text)
+    .map(({ memory }) => memory.text)
 }
 
 /** Patterns that look like secrets or highly sensitive data — never saved silently. */

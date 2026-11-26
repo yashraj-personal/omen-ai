@@ -119,7 +119,7 @@ export function Composer({
     >
       <AnimatePresence initial={false}>
         {(attachments.length > 0 || processing > 0) && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex flex-wrap gap-2 overflow-hidden px-1 pt-1 pb-2">
+          <motion.ul data-omen-motion initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex flex-wrap gap-2 overflow-hidden px-1 pt-1 pb-2">
             {attachments.map((a) => (
               <li key={a.id} className="relative flex items-center gap-2 rounded-xl border border-border bg-background/40 py-1.5 pr-8 pl-1.5 text-xs">
                 {a.previewUrl ? (
@@ -195,11 +195,11 @@ export function Composer({
           </button>
         </div>
         {isStreaming ? (
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={onStop} aria-label="Stop generating" className="flex size-10 items-center justify-center rounded-full bg-foreground text-background shadow-lg">
+          <motion.button data-omen-motion whileTap={{ scale: 0.92 }} type="button" onClick={onStop} aria-label="Stop generating" className="flex size-10 items-center justify-center rounded-full bg-foreground text-background shadow-lg">
             <Square className="size-4 fill-current" />
           </motion.button>
         ) : (
-          <motion.button
+          <motion.button data-omen-motion
             whileTap={{ scale: 0.92 }}
             type="button"
             onClick={submit}

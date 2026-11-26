@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Ghost, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, Download } from 'lucide-react'
+import { Bookmark, Brain, Ghost, MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { exportAsMarkdown, exportAsPdf, exportAsText } from '@/lib/export'
@@ -21,6 +21,9 @@ export function Sidebar({
   onPin,
   onDelete,
   onSettings,
+  onOpenMemory,
+  onOpenSaved,
+  currentView,
 }: {
   conversations: Conversation[]
   activeId: string | null
@@ -33,6 +36,9 @@ export function Sidebar({
   onPin: (id: string) => void
   onDelete: (id: string) => void
   onSettings: () => void
+  onOpenMemory: () => void
+  onOpenSaved: () => void
+  currentView: 'chat' | 'memory' | 'saved'
 }) {
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -141,6 +147,11 @@ export function Sidebar({
           className="h-10 w-full rounded-xl border border-border bg-background/40 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50"
         />
       </div>
+
+      <nav aria-label="Personal space" className="flex flex-col gap-1">
+        <button type="button" onClick={onOpenMemory} aria-current={currentView === 'memory' ? 'page' : undefined} className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'memory' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Brain className="size-4" /> Things OMEN Remembers</button>
+        <button type="button" onClick={onOpenSaved} aria-current={currentView === 'saved' ? 'page' : undefined} className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'saved' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Bookmark className="size-4" /> Saved</button>
+      </nav>
 
       <nav aria-label="Conversations" className="scrollbar-thin -mx-1 flex-1 overflow-y-auto px-1">
         {pinned.length > 0 && (

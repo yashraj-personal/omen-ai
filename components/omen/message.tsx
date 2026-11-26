@@ -1,9 +1,10 @@
 'use client'
 
 import Image from 'next/image'
-import { AlertTriangle, Check, Copy, FileText, Globe, ImageIcon, Pencil, RefreshCw, Shuffle } from 'lucide-react'
+import { AlertTriangle, Bookmark, Check, Copy, FileText, Globe, ImageIcon, MoreHorizontal, Pencil, RefreshCw, Shuffle, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -38,9 +39,25 @@ function ActionButton({ label, onClick, children }: { label: string; onClick: ()
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="hidden size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-flex"
     >
       {children}
+    </button>
+  )
+}
+
+function MobileAction({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        onClick()
+        event.currentTarget.closest('details')?.removeAttribute('open')
+      }}
+      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm text-popover-foreground hover:bg-accent"
+    >
+      {children}
+      <span>{label}</span>
     </button>
   )
 }
@@ -51,12 +68,20 @@ export const MessageItem = memo(function MessageItem({
   disabled,
   onRegenerate,
   onEdit,
+  onDelete,
+  onBookmark,
+  isBookmarked,
+  bubbleStyle,
 }: {
   message: ChatMessage
   isLast: boolean
   disabled: boolean
   onRegenerate: (id: string) => void
   onEdit: (id: string, content: string) => void
+  onDelete: (id: string) => void
+  onBookmark: (message: ChatMessage) => void
+  isBookmarked: boolean
+  bubbleStyle: 'soft' | 'minimal'
 }) {
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -65,13 +90,18 @@ export const MessageItem = memo(function MessageItem({
   const streaming = message.status === 'streaming'
 
   const copy = async () => {
-    await navigator.clipboard.writeText(message.content)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      toast.success('Copied to clipboard')
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      toast.error('Could not copy this message')
+    }
   }
 
   return (
-    <motion.article
+    <motion.article data-omen-motion
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
@@ -113,11 +143,11 @@ export const MessageItem = memo(function MessageItem({
             </div>
           </div>
         ) : isUser ? (
-          <div className="rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,var(--cyan))] px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-primary-foreground shadow-lg shadow-primary/20 [overflow-wrap:anywhere]">
+          <div className={cn('rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,var(--cyan))] px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-primary-foreground shadow-lg shadow-primary/20 [overflow-wrap:anywhere]', bubbleStyle === 'minimal' && 'rounded-xl border border-border bg-accent text-foreground shadow-none')}>
             {message.content}
           </div>
         ) : (
-          <div className="glass w-full rounded-2xl rounded-tl-md px-4 py-3">
+          <div className="w-full rounded-xl border-l-2 border-primary/30 bg-background/20 px-4 py-3 sm:bg-transparent">
             {message.notes?.length ? (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {message.notes.map((n, i) => (
@@ -180,11 +210,24 @@ export const MessageItem = memo(function MessageItem({
                 <Pencil className="size-3.5" />
               </ActionButton>
             )}
-            {!isUser && isLast && !disabled && (
-              <ActionButton label="Regenerate reply" onClick={() => onRegenerate(message.id)}>
-                <RefreshCw className="size-3.5" />
-              </ActionButton>
-            )}
+            {!isUser && message.content && <ActionButton label={isBookmarked ? 'Remove bookmark' : 'Bookmark reply'} onClick={() => onBookmark(message)}><Bookmark className={cn('size-3.5', isBookmarked && 'fill-current text-primary')} /></ActionButton>}
+            {isUser && !disabled && <ActionButton label="Delete message" onClick={() => onDelete(message.id)}><Trash2 className="size-3.5" /></ActionButton>}
+            {!isUser && isLast && !disabled && <ActionButton label="Regenerate reply" onClick={() => onRegenerate(message.id)}><RefreshCw className="size-3.5" /></ActionButton>}
+            {!isUser && !disabled && <ActionButton label="Delete message" onClick={() => onDelete(message.id)}><Trash2 className="size-3.5" /></ActionButton>}
+            <details className="relative sm:hidden">
+              <summary aria-label={`More actions for ${isUser ? 'your message' : "OMEN's reply"}`} title="More message actions" className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <MoreHorizontal className="size-4" />
+                <span className="sr-only">More message actions</span>
+              </summary>
+              <div role="group" aria-label="Message actions" className="absolute bottom-full right-0 z-20 mb-2 flex min-w-48 flex-col gap-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+                {message.content && <MobileAction label="Copy message" onClick={() => { void copy() }}><Copy className="size-4" /></MobileAction>}
+                {isUser && !disabled && <MobileAction label="Edit and resend" onClick={() => setEditing(true)}><Pencil className="size-4" /></MobileAction>}
+                {!isUser && message.content && <MobileAction label={isBookmarked ? 'Remove bookmark' : 'Save reply'} onClick={() => onBookmark(message)}><Bookmark className={cn('size-4', isBookmarked && 'fill-current text-primary')} /></MobileAction>}
+                {!isUser && isLast && !disabled && <MobileAction label="Regenerate reply" onClick={() => onRegenerate(message.id)}><RefreshCw className="size-4" /></MobileAction>}
+                {!disabled && <MobileAction label="Delete message" onClick={() => onDelete(message.id)}><Trash2 className="size-4" /></MobileAction>}
+              </div>
+            </details>
+            <span className="sr-only" aria-live="polite">{copied ? 'Message copied to clipboard' : ''}</span>
           </div>
         )}
       </div>

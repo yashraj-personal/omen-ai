@@ -47,6 +47,30 @@ export interface Memory {
   id: string
   text: string
   createdAt: number
+  category?: 'preferences' | 'interests' | 'communication' | 'personal'
+}
+
+export interface SavedMoment {
+  id: string
+  conversationId: string
+  conversationTitle: string
+  message: ChatMessage
+  savedAt: number
+}
+
+export interface AppearanceSettings {
+  preset: 'immersive' | 'minimal' | 'comfortable'
+  bubbleStyle: 'soft' | 'minimal'
+  conversationWidth: 'narrow' | 'comfortable' | 'wide'
+  messageSpacing: 'compact' | 'comfortable' | 'relaxed'
+  chatDensity: 'compact' | 'comfortable' | 'spacious'
+  fontSize: 'small' | 'medium' | 'large'
+  accentIntensity: number
+  glassTransparency: number
+  surfaceContrast: number
+  background: 'ambient' | 'plain'
+  animationIntensity: 'subtle' | 'reduced' | 'off'
+  soundEffects: boolean
 }
 
 export type ThemeMode = 'dark' | 'light' | 'system'
@@ -66,4 +90,5 @@ export interface Settings {
   webSearch: boolean
   chatSounds: boolean
   profilePhoto?: string
+  appearance?: AppearanceSettings
 }

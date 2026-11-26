@@ -185,25 +185,30 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
       </Card>
     ),
     appearance: (
-      <Card title="Theme">
-        <Segmented label="Theme" value={(theme ?? 'dark') as 'dark' | 'light' | 'system'} onChange={setTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} />
-        <Row label="Accent colour">
-          <div className="flex gap-2" role="radiogroup" aria-label="Accent colour">
-            {ACCENTS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                role="radio"
-                aria-checked={settings.accent === a.id}
-                aria-label={a.id}
-                onClick={() => set({ accent: a.id })}
-                className={cn('size-8 rounded-full ring-offset-2 ring-offset-background transition-all', settings.accent === a.id && 'ring-2 ring-foreground')}
-                style={{ background: a.color }}
-              />
-            ))}
+      <>
+        <Card title="Appearance" description="A little space for you, tuned just how you like it.">
+          <Segmented label="Theme" value={(theme ?? 'system') as 'dark' | 'light' | 'system'} onChange={setTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} />
+          <Segmented label="Visual preset" value={settings.appearance!.preset} onChange={(preset) => set({ appearance: { preset } })} options={[{ value: 'immersive', label: 'Immersive' }, { value: 'minimal', label: 'Minimal' }, { value: 'comfortable', label: 'Comfortable' }]} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5"><Label htmlFor="bubble-style">Message bubbles</Label><select id="bubble-style" value={settings.appearance!.bubbleStyle} onChange={(event) => set({ appearance: { bubbleStyle: event.target.value as 'soft' | 'minimal' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="soft">Soft</option><option value="minimal">Minimal</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="conversation-width">Conversation width</Label><select id="conversation-width" value={settings.appearance!.conversationWidth} onChange={(event) => set({ appearance: { conversationWidth: event.target.value as 'narrow' | 'comfortable' | 'wide' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="narrow">Narrow</option><option value="comfortable">Comfortable</option><option value="wide">Wide</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="message-spacing">Message spacing</Label><select id="message-spacing" value={settings.appearance!.messageSpacing} onChange={(event) => set({ appearance: { messageSpacing: event.target.value as 'compact' | 'comfortable' | 'relaxed' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="relaxed">Relaxed</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="chat-density">Chat density</Label><select id="chat-density" value={settings.appearance!.chatDensity} onChange={(event) => set({ appearance: { chatDensity: event.target.value as 'compact' | 'comfortable' | 'spacious' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="font-size">Chat font size</Label><select id="font-size" value={settings.appearance!.fontSize} onChange={(event) => set({ appearance: { fontSize: event.target.value as 'small' | 'medium' | 'large' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="background-style">Background</Label><select id="background-style" value={settings.appearance!.background} onChange={(event) => set({ appearance: { background: event.target.value as 'ambient' | 'plain' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="ambient">Ambient</option><option value="plain">Plain</option></select></div>
           </div>
-        </Row>
-      </Card>
+          <Row label="Accent intensity" hint={`${settings.appearance!.accentIntensity}%`}><input aria-label="Accent intensity" type="range" min="0" max="100" value={settings.appearance!.accentIntensity} onChange={(event) => set({ appearance: { accentIntensity: Number(event.target.value) } })} /></Row>
+          <Row label="Glass transparency" hint={`${settings.appearance!.glassTransparency}%`}><input aria-label="Glass transparency" type="range" min="0" max="100" value={settings.appearance!.glassTransparency} onChange={(event) => set({ appearance: { glassTransparency: Number(event.target.value) } })} /></Row>
+          <Row label="Surface contrast" hint={`${settings.appearance!.surfaceContrast}%`}><input aria-label="Surface contrast" type="range" min="0" max="100" value={settings.appearance!.surfaceContrast} onChange={(event) => set({ appearance: { surfaceContrast: Number(event.target.value) } })} /></Row>
+          <Segmented label="Animation intensity" value={settings.appearance!.animationIntensity} onChange={(animationIntensity) => set({ appearance: { animationIntensity } })} options={[{ value: 'subtle', label: 'Subtle' }, { value: 'reduced', label: 'Reduced' }, { value: 'off', label: 'Off' }]} />
+          <Row label="Interface sounds" hint="Optional conversation sounds."><Switch checked={settings.chatSounds} onCheckedChange={(chatSounds) => set({ chatSounds, appearance: { soundEffects: chatSounds } })} aria-label="Enable interface sounds" /></Row>
+          <Row label="Accent colour">
+            <div className="flex gap-2" role="radiogroup" aria-label="Accent colour">
+              {ACCENTS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={settings.accent === a.id} aria-label={a.id} onClick={() => set({ accent: a.id })} className={cn('size-8 rounded-full ring-offset-2 ring-offset-background transition-all', settings.accent === a.id && 'ring-2 ring-foreground')} style={{ background: a.color }} />)}
+            </div>
+          </Row>
+        </Card>
+      </>
     ),
     providers: (
       <>
