@@ -65,4 +65,5 @@ export interface Settings {
   temperature: number
   webSearch: boolean
   chatSounds: boolean
+  profilePhoto?: string
 }

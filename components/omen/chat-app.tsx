@@ -92,6 +92,7 @@ export function ChatApp() {
       conversations={store.conversations}
       activeId={store.activeId}
       userName={settings.userName}
+      profilePhoto={settings.profilePhoto}
       onNew={() => { startNewChat(); closeNav() }}
       onTemporary={() => { startNewChat(true); closeNav() }}
       onSelect={selectChat}
