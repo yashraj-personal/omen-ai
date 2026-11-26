@@ -33,6 +33,13 @@ export default function SupportPage() {
         >
           Contact Yash on Instagram
         </a>
+        <p className="text-sm text-muted-foreground">
+          Enjoying OMEN AI?{' '}
+          <a href="https://instagram.com/c0deryash" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Give Yash a follow
+          </a>
+          {' '}and help the project grow.
+        </p>
         <Link href="/" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">Back to OMEN AI</Link>
       </section>
     </main>
