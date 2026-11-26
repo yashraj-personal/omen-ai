@@ -74,7 +74,7 @@ export interface AppearanceSettings {
 }
 
 export type ThemeMode = 'dark' | 'light' | 'system'
-export type Accent = 'blue' | 'cyan' | 'indigo' | 'emerald'
+export type Accent = 'blue' | 'cyan' | 'indigo' | 'violet' | 'purple' | 'rose' | 'coral' | 'amber' | 'emerald' | 'teal'
 
 export interface Settings {
   userName: string

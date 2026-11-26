@@ -45,7 +45,13 @@ const ACCENTS: { id: Accent; color: string }[] = [
   { id: 'blue', color: '#278bff' },
   { id: 'cyan', color: '#0fb5e8' },
   { id: 'indigo', color: '#4f6bff' },
+  { id: 'violet', color: '#9b6bff' },
+  { id: 'purple', color: '#c15cff' },
+  { id: 'rose', color: '#f05f91' },
+  { id: 'coral', color: '#ff765e' },
+  { id: 'amber', color: '#e9a323' },
   { id: 'emerald', color: '#13b582' },
+  { id: 'teal', color: '#14b8a6' },
 ]
 
 const CF_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct']
@@ -203,7 +209,7 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
           <Segmented label="Animation intensity" value={settings.appearance!.animationIntensity} onChange={(animationIntensity) => set({ appearance: { animationIntensity } })} options={[{ value: 'subtle', label: 'Subtle' }, { value: 'reduced', label: 'Reduced' }, { value: 'off', label: 'Off' }]} />
           <Row label="Interface sounds" hint="Optional conversation sounds."><Switch checked={settings.chatSounds} onCheckedChange={(chatSounds) => set({ chatSounds, appearance: { soundEffects: chatSounds } })} aria-label="Enable interface sounds" /></Row>
           <Row label="Accent colour">
-            <div className="flex gap-2" role="radiogroup" aria-label="Accent colour">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accent colour">
               {ACCENTS.map((a) => <button key={a.id} type="button" role="radio" aria-checked={settings.accent === a.id} aria-label={a.id} onClick={() => set({ accent: a.id })} className={cn('size-8 rounded-full ring-offset-2 ring-offset-background transition-all', settings.accent === a.id && 'ring-2 ring-foreground')} style={{ background: a.color }} />)}
             </div>
           </Row>

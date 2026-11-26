@@ -140,6 +140,12 @@
 [data-accent='cyan'] { --primary: #0fb5e8; --ring: #54d8ff; --glow: #54d8ff; --sidebar-primary: #0fb5e8; }
 [data-accent='indigo'] { --primary: #4f6bff; --ring: #6d85ff; --glow: #6d85ff; --sidebar-primary: #4f6bff; }
 [data-accent='emerald'] { --primary: #13b582; --ring: #2fd29c; --glow: #2fd29c; --sidebar-primary: #13b582; }
+[data-accent='violet'] { --primary: #9b6bff; --ring: #b397ff; --glow: #b397ff; --sidebar-primary: #9b6bff; }
+[data-accent='purple'] { --primary: #c15cff; --ring: #d58aff; --glow: #d58aff; --sidebar-primary: #c15cff; }
+[data-accent='rose'] { --primary: #f05f91; --ring: #ff8ab0; --glow: #ff8ab0; --sidebar-primary: #f05f91; }
+[data-accent='coral'] { --primary: #ff765e; --ring: #ff9a83; --glow: #ff9a83; --sidebar-primary: #ff765e; }
+[data-accent='amber'] { --primary: #e9a323; --ring: #ffc45c; --glow: #ffc45c; --sidebar-primary: #e9a323; }
+[data-accent='teal'] { --primary: #14b8a6; --ring: #4dd9c7; --glow: #4dd9c7; --sidebar-primary: #14b8a6; }
 
 @layer base {
   * {
