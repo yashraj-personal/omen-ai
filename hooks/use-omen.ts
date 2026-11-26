@@ -7,7 +7,7 @@ import { attachmentsToContext } from '@/lib/files'
 import { GatewayHttpError, search, streamChat } from '@/lib/gateway-client'
 import { detectLanguage } from '@/lib/language'
 import { looksSensitive, relevantMemories } from '@/lib/memory'
-import type { Attachment, ChatMessage, Conversation, Memory, Settings } from '@/types/chat'
+import type { AppearanceSettings, Attachment, ChatMessage, Conversation, Memory, SavedMoment, Settings } from '@/types/chat'
 
 export const DEFAULT_SETTINGS: Settings = {
   userName: '',
@@ -22,9 +22,11 @@ export const DEFAULT_SETTINGS: Settings = {
   temperature: 0.7,
   webSearch: false,
   chatSounds: true,
+  appearance: { preset: 'immersive', bubbleStyle: 'soft', conversationWidth: 'comfortable', messageSpacing: 'comfortable', chatDensity: 'comfortable', fontSize: 'medium', accentIntensity: 70, glassTransparency: 55, surfaceContrast: 60, background: 'ambient', animationIntensity: 'subtle', soundEffects: true },
 }
 
 const CONTEXT_MESSAGES = 24
+type SettingsPatch = Omit<Partial<Settings>, 'appearance'> & { appearance?: Partial<AppearanceSettings> }
 
 function newConversation(temporary = false): Conversation {
   const now = Date.now()
@@ -44,18 +46,20 @@ export function useOmen() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Conversation>(() => newConversation())
   const [memories, setMemories] = useState<Memory[]>([])
+  const [savedMoments, setSavedMoments] = useState<SavedMoment[]>([])
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
   const [streamingId, setStreamingId] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([db.listConversations(), db.listMemories(), db.loadSettings()])
-      .then(([c, m, s]) => {
+    Promise.all([db.listConversations(), db.listMemories(), db.listSavedMoments(), db.loadSettings()])
+      .then(([c, m, saved, s]) => {
         if (cancelled) return
         setConversations(c)
         setMemories(m)
-        if (s) setSettingsState({ ...DEFAULT_SETTINGS, ...s, enabled: { ...DEFAULT_SETTINGS.enabled, ...s.enabled }, models: { ...DEFAULT_SETTINGS.models, ...s.models } })
+        setSavedMoments(saved)
+        if (s) setSettingsState({ ...DEFAULT_SETTINGS, ...s, enabled: { ...DEFAULT_SETTINGS.enabled, ...s.enabled }, models: { ...DEFAULT_SETTINGS.models, ...s.models }, appearance: { ...DEFAULT_SETTINGS.appearance!, ...s.appearance } })
       })
       .catch(() => toast.error('Local storage is unavailable. Chats will not be saved in this browser.'))
       .finally(() => !cancelled && setReady(true))
@@ -65,14 +69,29 @@ export function useOmen() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.accent = settings.accent
-  }, [settings.accent])
+    const root = document.documentElement
+    root.dataset.accent = settings.accent
+    const appearance = settings.appearance ?? DEFAULT_SETTINGS.appearance!
+    root.dataset.omenPreset = appearance.preset
+  root.dataset.omenSpacing = appearance.messageSpacing
+  root.dataset.omenDensity = appearance.chatDensity
+  root.dataset.omenFontSize = appearance.fontSize
+    root.dataset.omenBackground = appearance.background
+    root.dataset.omenAnimations = appearance.animationIntensity
+    root.style.setProperty('--omen-glass-opacity', String(1 - appearance.glassTransparency / 150))
+    root.style.setProperty('--omen-accent-opacity', String(0.25 + appearance.accentIntensity / 150))
+    root.style.setProperty('--omen-ambient-strength', `${2 + appearance.accentIntensity / 100 * 5}%`)
+    root.style.setProperty('--omen-surface-contrast', String(appearance.surfaceContrast / 100))
+    root.style.setProperty('--omen-chat-font-size', appearance.fontSize === 'small' ? '0.9rem' : appearance.fontSize === 'large' ? '1.12rem' : '1rem')
+  }, [settings.accent, settings.appearance])
 
   const active = useMemo(() => conversations.find((c) => c.id === activeId) ?? draft, [conversations, activeId, draft])
 
-  const updateSettings = useCallback((patch: Partial<Settings>) => {
+  const updateSettings = useCallback((patch: SettingsPatch) => {
     setSettingsState((prev) => {
-      const next = { ...prev, ...patch }
+      const appearance = { ...DEFAULT_SETTINGS.appearance!, ...prev.appearance, ...patch.appearance }
+      const soundEffects = patch.appearance?.soundEffects ?? patch.chatSounds ?? prev.chatSounds
+      const next = { ...prev, ...patch, chatSounds: soundEffects, appearance: { ...appearance, soundEffects } }
       db.persistSettings(next).catch(() => {})
       return next
     })
@@ -99,11 +118,23 @@ export function useOmen() {
     abortRef.current?.abort()
   }, [])
 
-  const addMemory = useCallback(async (text: string) => {
-    const memory: Memory = { id: crypto.randomUUID(), text: text.trim(), createdAt: Date.now() }
+  const addMemory = useCallback(async (text: string, category: Memory['category'] = 'personal') => {
+    if (looksSensitive(text)) {
+      toast.warning('That looks sensitive, so it was not saved to memory.')
+      return
+    }
+    const memory: Memory = { id: crypto.randomUUID(), text: text.trim(), createdAt: Date.now(), category }
     setMemories((prev) => [memory, ...prev])
     await db.saveMemory(memory)
   }, [])
+
+  const updateMemory = useCallback(async (id: string, text: string, category?: Memory['category']) => {
+    const memory = memories.find((item) => item.id === id)
+    if (!memory || !text.trim()) return
+    const updated = { ...memory, text: text.trim(), category }
+    setMemories((prev) => prev.map((item) => item.id === id ? updated : item))
+    await db.saveMemory(updated)
+  }, [memories])
 
   const removeMemory = useCallback(async (id: string) => {
     setMemories((prev) => prev.filter((m) => m.id !== id))
@@ -113,6 +144,25 @@ export function useOmen() {
   const clearMemories = useCallback(async () => {
     setMemories([])
     await db.clearMemories()
+  }, [])
+
+  const toggleSavedMoment = useCallback(async (message: ChatMessage, conversation: Conversation = active) => {
+    const existing = savedMoments.find((item) => item.message.id === message.id)
+    if (existing) {
+      setSavedMoments((prev) => prev.filter((item) => item.id !== existing.id))
+      await db.deleteMoment(existing.id)
+      toast.success('Removed from Saved.')
+      return
+    }
+    const saved: SavedMoment = { id: crypto.randomUUID(), conversationId: conversation.id, conversationTitle: conversation.title, message, savedAt: Date.now() }
+    setSavedMoments((prev) => [saved, ...prev])
+    await db.saveMoment(saved)
+    toast.success('Saved for later.')
+  }, [active, savedMoments])
+
+  const removeSavedMoment = useCallback(async (id: string) => {
+    setSavedMoments((prev) => prev.filter((item) => item.id !== id))
+    await db.deleteMoment(id)
   }, [])
 
   /** Runs the model for `conv`, whose last message must be the user's. */
@@ -287,6 +337,12 @@ export function useOmen() {
     [active, runAssistant, settings.webSearch, streamingId],
   )
 
+  const deleteMessage = useCallback((messageId: string) => {
+    const updated = { ...active, updatedAt: Date.now(), messages: active.messages.filter((message) => message.id !== messageId) }
+    if (activeId === null) setDraft(updated)
+    else writeConversation(updated)
+  }, [active, activeId, writeConversation])
+
   const newChat = useCallback(
     (temporary = false) => {
       stop()
@@ -340,6 +396,7 @@ export function useOmen() {
     await db.clearAllData()
     setConversations([])
     setMemories([])
+    setSavedMoments([])
     setSettingsState(DEFAULT_SETTINGS)
     newChat()
   }, [newChat, stop])
@@ -358,14 +415,19 @@ export function useOmen() {
     stop,
     regenerate,
     editAndResend,
+    deleteMessage,
     newChat,
     selectChat,
     renameChat,
     togglePin,
     removeChat,
     addMemory,
+    updateMemory,
     removeMemory,
     clearMemories,
+    savedMoments,
+    toggleSavedMoment,
+    removeSavedMoment,
     wipeEverything,
   }
 }

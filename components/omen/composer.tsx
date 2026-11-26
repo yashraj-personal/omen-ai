@@ -119,9 +119,9 @@ export function Composer({
     >
       <AnimatePresence initial={false}>
         {(attachments.length > 0 || processing > 0) && (
-          <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex flex-wrap gap-2 overflow-hidden px-1 pt-1 pb-2">
+          <motion.ul data-omen-motion initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex flex-wrap gap-2 overflow-hidden px-1 pt-1 pb-2">
             {attachments.map((a) => (
-              <li key={a.id} className="relative flex items-center gap-2 rounded-xl border border-border bg-background/40 py-1.5 pr-8 pl-1.5 text-xs">
+              <li key={a.id} className="glass-subtle relative flex items-center gap-2 rounded-xl py-1.5 pr-8 pl-1.5 text-xs">
                 {a.previewUrl ? (
                   <Image src={a.previewUrl} alt={a.name} width={36} height={36} unoptimized className="size-9 rounded-lg object-cover" />
                 ) : (
@@ -137,7 +137,7 @@ export function Composer({
               </li>
             ))}
             {processing > 0 && (
-              <li className="flex items-center gap-2 rounded-xl border border-border bg-background/40 px-3 py-1.5 text-xs text-muted-foreground">
+              <li className="glass-subtle flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-muted-foreground">
                 <OmenWheel size={22} label="Reading file" /> Reading file…
               </li>
             )}
@@ -195,17 +195,17 @@ export function Composer({
           </button>
         </div>
         {isStreaming ? (
-          <motion.button whileTap={{ scale: 0.92 }} type="button" onClick={onStop} aria-label="Stop generating" className="flex size-10 items-center justify-center rounded-full bg-foreground text-background shadow-lg">
+          <motion.button data-omen-motion whileTap={{ scale: 0.92 }} type="button" onClick={onStop} aria-label="Stop generating" className="glass-control flex size-10 items-center justify-center rounded-full bg-foreground text-background shadow-lg">
             <Square className="size-4 fill-current" />
           </motion.button>
         ) : (
-          <motion.button
+          <motion.button data-omen-motion
             whileTap={{ scale: 0.92 }}
             type="button"
             onClick={submit}
             disabled={!canSend}
             aria-label="Send message"
-            className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:brightness-110 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+            className="glass-blue-control flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-all hover:brightness-110 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
           >
             <ArrowUp className="size-5" />
           </motion.button>
@@ -223,7 +223,7 @@ function ToolButton({ label, onClick, active, children }: { label: string; onCli
       aria-label={label}
       title={label}
       aria-pressed={active}
-      className={cn('inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground', active && 'bg-destructive/10')}
+      className={cn('glass-control inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground', active && 'bg-destructive/10')}
     >
       {children}
     </button>

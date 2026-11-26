@@ -43,7 +43,7 @@ export function PwaInstall() {
   }
 
   return (
-    <section aria-labelledby="install-app-title" className="w-full rounded-2xl border border-border/70 bg-background/40 p-4 text-left">
+    <section aria-labelledby="install-app-title" className="glass w-full rounded-2xl p-4 text-left">
       <h2 id="install-app-title" className="text-sm font-semibold text-foreground">Use it like an app</h2>
       {isInstalled ? (
         <p role="status" className="mt-2 text-xs leading-5 text-muted-foreground">The site is already installed on this device.</p>

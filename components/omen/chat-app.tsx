@@ -2,7 +2,7 @@
 
 import { ArrowDown, Ghost, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
 import { ThemeToggle } from '@/components/omen/theme-toggle'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useOmen } from '@/hooks/use-omen'
@@ -15,6 +15,7 @@ import { SettingsDialog } from './settings-dialog'
 import { Sidebar } from './sidebar'
 import { TurnstileGate } from './turnstile-gate'
 import { Welcome } from './welcome'
+import { PersonalLibrary } from './personal-library'
 
 export function ChatApp() {
   const store = useOmen()
@@ -22,6 +23,12 @@ export function ChatApp() {
   const [mobileNav, setMobileNav] = useState(false)
   const [desktopNav, setDesktopNav] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [currentView, setCurrentView] = useState<'chat' | 'memory' | 'saved'>('chat')
+  const appearance = settings.appearance!
+  const conversationWidth = { narrow: 'max-w-2xl', comfortable: 'max-w-3xl', wide: 'max-w-5xl' }[appearance.conversationWidth]
+  const messageSpacing = { compact: 'gap-3', comfortable: 'gap-5', relaxed: 'gap-7' }[appearance.messageSpacing]
+  const densityPadding = { compact: 'py-3', comfortable: 'py-4', spacious: 'py-6' }[appearance.chatDensity]
+  const composerDensity = { compact: 'pt-1', comfortable: 'pt-2', spacious: 'pt-4' }[appearance.chatDensity]
   const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
   const [atBottom, setAtBottom] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -93,13 +100,16 @@ export function ChatApp() {
       activeId={store.activeId}
       userName={settings.userName}
       profilePhoto={settings.profilePhoto}
-      onNew={() => { startNewChat(); closeNav() }}
-      onTemporary={() => { startNewChat(true); closeNav() }}
-      onSelect={selectChat}
+      onNew={() => { setCurrentView('chat'); startNewChat(); closeNav() }}
+      onTemporary={() => { setCurrentView('chat'); startNewChat(true); closeNav() }}
+      onSelect={(id) => { setCurrentView('chat'); selectChat(id) }}
       onRename={store.renameChat}
       onPin={store.togglePin}
       onDelete={store.removeChat}
       onSettings={() => { setSettingsOpen(true); closeNav() }}
+      onOpenMemory={() => { setCurrentView('memory'); closeNav() }}
+      onOpenSaved={() => { setCurrentView('saved'); closeNav() }}
+      currentView={currentView}
     />
   )
 
@@ -131,18 +141,19 @@ export function ChatApp() {
   const empty = active.messages.length === 0
 
   return (
+    <MotionConfig reducedMotion={appearance.animationIntensity === 'subtle' ? 'user' : 'always'} transition={appearance.animationIntensity === 'off' ? { duration: 0 } : undefined}>
     <div className="flex h-dvh overflow-hidden">
       <AmbientBackground />
       <TurnstileGate />
 
       <AnimatePresence initial={false}>
         {desktopNav && (
-          <motion.aside
+          <motion.aside data-omen-motion
             initial={{ width: 0, opacity: 0 }}
             animate={{ width: 288, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar backdrop-blur-xl md:block"
+            className="glass-sidebar hidden shrink-0 overflow-hidden border-r border-sidebar-border md:block"
           >
             <div className="h-full w-72">{sidebar}</div>
           </motion.aside>
@@ -150,7 +161,7 @@ export function ChatApp() {
       </AnimatePresence>
 
       <Sheet open={mobileNav} onOpenChange={setMobileNav}>
-        <SheetContent side="left" showCloseButton={false} className="w-[86vw] max-w-80 border-sidebar-border bg-sidebar p-0 backdrop-blur-xl">
+        <SheetContent side="left" showCloseButton={false} className="glass-sidebar w-[86vw] max-w-80 border-sidebar-border p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           {sidebar}
         </SheetContent>
@@ -158,26 +169,26 @@ export function ChatApp() {
 
       <main className="relative flex min-w-0 flex-1 flex-col">
         <header className="pt-safe z-10 flex shrink-0 items-center gap-2 px-3 py-2 md:px-4">
-          <button type="button" onClick={() => setMobileNav(true)} aria-label="Open menu" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
+          <button type="button" onClick={() => setMobileNav(true)} aria-label="Open menu" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
             <Menu className="size-5" />
           </button>
           <button
             type="button"
             onClick={() => setDesktopNav((v) => !v)}
             aria-label={desktopNav ? 'Hide sidebar' : 'Show sidebar'}
-            className="hidden size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:flex"
+            className="glass-control hidden size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:flex"
           >
             {desktopNav ? <PanelLeftClose className="size-5" /> : <PanelLeftOpen className="size-5" />}
           </button>
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2 md:justify-start">
             <OmenMascot size={26} className="md:hidden" />
-            <h2 className="truncate text-sm font-medium">{empty ? 'OMEN AI' : active.title}</h2>
-            {active.temporary && (
+            <h2 className="truncate text-sm font-medium">{currentView === 'memory' ? 'Things OMEN Remembers' : currentView === 'saved' ? 'Saved' : empty ? 'OMEN AI' : active.title}</h2>
+            {currentView === 'chat' && active.temporary && (
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground"><Ghost className="size-3" /> Temporary</span>
             )}
           </div>
           <ThemeToggle />
-          <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
           </button>
         </header>
@@ -190,12 +201,18 @@ export function ChatApp() {
           }}
           className="scrollbar-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
         >
-          {empty ? (
-            <Welcome name={settings.userName} coding={settings.personality === 'coding'} onPick={(text) => setPrefill({ text, nonce: Date.now() })}>
+          {currentView !== 'chat' ? (
+            <PersonalLibrary
+              store={store}
+              view={currentView}
+              onOpenConversation={(id) => { setCurrentView('chat'); selectChat(id) }}
+            />
+          ) : empty ? (
+            <Welcome name={settings.userName} coding={settings.personality === 'coding'} onPick={(text) => setPrefill({ text, nonce: Date.now() })} conversations={store.conversations} onSelectConversation={selectChat}>
               {composer(true)}
             </Welcome>
           ) : (
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-3 py-4 sm:px-4">
+            <div className={`mx-auto flex w-full ${conversationWidth} flex-col ${messageSpacing} px-3 ${densityPadding} sm:px-4`} data-bubble-style={appearance.bubbleStyle}>
               {active.messages.map((m, i) => (
                 <MessageItem
                   key={m.id}
@@ -204,17 +221,21 @@ export function ChatApp() {
                   disabled={isStreaming}
                   onRegenerate={store.regenerate}
                   onEdit={store.editAndResend}
+                  onDelete={store.deleteMessage}
+                  onBookmark={(message) => store.toggleSavedMoment(message, active)}
+                  isBookmarked={store.savedMoments.some((saved) => saved.message.id === m.id)}
+                  bubbleStyle={appearance.bubbleStyle}
                 />
               ))}
             </div>
           )}
         </div>
 
-        {!empty && (
-          <div className="pb-safe relative shrink-0 px-3 sm:px-4">
+        {currentView === 'chat' && !empty && (
+          <div className={cn('pb-safe relative shrink-0 px-3 sm:px-4', composerDensity)}>
             <AnimatePresence>
               {!atBottom && (
-                <motion.button
+                <motion.button data-omen-motion
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 8 }}
@@ -235,5 +256,6 @@ export function ChatApp() {
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} store={store} />
     </div>
+    </MotionConfig>
   )
 }

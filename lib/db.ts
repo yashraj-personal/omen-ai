@@ -1,21 +1,28 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Conversation, Memory, Settings } from '@/types/chat'
+import type { Conversation, Memory, SavedMoment, Settings } from '@/types/chat'
 
 interface OmenDB extends DBSchema {
   conversations: { key: string; value: Conversation; indexes: { updatedAt: number } }
   memories: { key: string; value: Memory }
   settings: { key: string; value: Settings }
+  savedMoments: { key: string; value: SavedMoment; indexes: { savedAt: number } }
 }
 
 let dbPromise: Promise<IDBPDatabase<OmenDB>> | null = null
 
 function db() {
-  dbPromise ??= openDB<OmenDB>('omen-ai', 1, {
-    upgrade(database) {
-      const conversations = database.createObjectStore('conversations', { keyPath: 'id' })
-      conversations.createIndex('updatedAt', 'updatedAt')
-      database.createObjectStore('memories', { keyPath: 'id' })
-      database.createObjectStore('settings')
+  dbPromise ??= openDB<OmenDB>('omen-ai', 2, {
+    upgrade(database, oldVersion) {
+      if (oldVersion < 1) {
+        const conversations = database.createObjectStore('conversations', { keyPath: 'id' })
+        conversations.createIndex('updatedAt', 'updatedAt')
+        database.createObjectStore('memories', { keyPath: 'id' })
+        database.createObjectStore('settings')
+      }
+      if (oldVersion < 2) {
+        const savedMoments = database.createObjectStore('savedMoments', { keyPath: 'id' })
+        savedMoments.createIndex('savedAt', 'savedAt')
+      }
     },
   })
   return dbPromise
@@ -51,6 +58,18 @@ export async function clearMemories() {
   await (await db()).clear('memories')
 }
 
+export async function listSavedMoments() {
+  return (await (await db()).getAllFromIndex('savedMoments', 'savedAt')).reverse()
+}
+
+export async function saveMoment(moment: SavedMoment) {
+  await (await db()).put('savedMoments', moment)
+}
+
+export async function deleteMoment(id: string) {
+  await (await db()).delete('savedMoments', id)
+}
+
 export async function loadSettings() {
   return (await db()).get('settings', 'main')
 }
@@ -61,7 +80,7 @@ export async function persistSettings(settings: Settings) {
 
 export async function clearAllData() {
   const database = await db()
-  await Promise.all([database.clear('conversations'), database.clear('memories'), database.clear('settings')])
+  await Promise.all([database.clear('conversations'), database.clear('memories'), database.clear('savedMoments'), database.clear('settings')])
 }
 
 export async function exportAllData() {
@@ -71,6 +90,7 @@ export async function exportAllData() {
     exportedAt: new Date().toISOString(),
     conversations: await database.getAll('conversations'),
     memories: await database.getAll('memories'),
+    savedMoments: await database.getAll('savedMoments'),
     settings: await database.get('settings', 'main'),
   }
 }

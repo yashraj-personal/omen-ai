@@ -22,8 +22,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   const lang = /language-([\w-]+)/.exec(className)?.[1] ?? 'code'
   const code = textOf(children).replace(/\n$/, '')
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/10 bg-[#07101f] shadow-inner">
-      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-[#91a4bc]">
+    <div className="glass-code my-3 overflow-hidden rounded-xl">
+      <div className="glass-code-header flex items-center justify-between border-b border-white/10 px-3 py-1.5 text-xs text-[#91a4bc]">
         <span className="font-mono">{lang}</span>
         <button
           type="button"
