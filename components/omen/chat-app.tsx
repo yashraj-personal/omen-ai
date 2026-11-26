@@ -153,7 +153,7 @@ export function ChatApp() {
             animate={{ width: 288, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar backdrop-blur-xl md:block"
+            className="glass-sidebar hidden shrink-0 overflow-hidden border-r border-sidebar-border md:block"
           >
             <div className="h-full w-72">{sidebar}</div>
           </motion.aside>
@@ -161,7 +161,7 @@ export function ChatApp() {
       </AnimatePresence>
 
       <Sheet open={mobileNav} onOpenChange={setMobileNav}>
-        <SheetContent side="left" showCloseButton={false} className="w-[86vw] max-w-80 border-sidebar-border bg-sidebar p-0 backdrop-blur-xl">
+        <SheetContent side="left" showCloseButton={false} className="glass-sidebar w-[86vw] max-w-80 border-sidebar-border p-0">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           {sidebar}
         </SheetContent>
@@ -169,14 +169,14 @@ export function ChatApp() {
 
       <main className="relative flex min-w-0 flex-1 flex-col">
         <header className="pt-safe z-10 flex shrink-0 items-center gap-2 px-3 py-2 md:px-4">
-          <button type="button" onClick={() => setMobileNav(true)} aria-label="Open menu" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
+          <button type="button" onClick={() => setMobileNav(true)} aria-label="Open menu" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
             <Menu className="size-5" />
           </button>
           <button
             type="button"
             onClick={() => setDesktopNav((v) => !v)}
             aria-label={desktopNav ? 'Hide sidebar' : 'Show sidebar'}
-            className="hidden size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:flex"
+            className="glass-control hidden size-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:flex"
           >
             {desktopNav ? <PanelLeftClose className="size-5" /> : <PanelLeftOpen className="size-5" />}
           </button>
@@ -188,7 +188,7 @@ export function ChatApp() {
             )}
           </div>
           <ThemeToggle />
-          <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
           </button>
         </header>

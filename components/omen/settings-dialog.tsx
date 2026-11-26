@@ -97,7 +97,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-background/50 p-1">
+    <div role="radiogroup" aria-label={label} className="glass-subtle flex flex-wrap gap-1 rounded-xl p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -105,7 +105,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn('flex-1 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-all', value === o.value ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground')}
+          className={cn('glass-control flex-1 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-all', value === o.value ? 'glass-blue-control bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}
         >
           {o.label}
         </button>
@@ -116,7 +116,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 
 function ModelSelect({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 font-mono text-sm outline-none focus:border-primary/50">
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="glass-input h-10 w-full rounded-xl px-3 font-mono text-sm outline-none">
       {(options.includes(value) ? options : [value, ...options]).map((m) => (
         <option key={m} value={m}>{m}</option>
       ))}
@@ -190,12 +190,12 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
           <Segmented label="Theme" value={(theme ?? 'system') as 'dark' | 'light' | 'system'} onChange={setTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} />
           <Segmented label="Visual preset" value={settings.appearance!.preset} onChange={(preset) => set({ appearance: { preset } })} options={[{ value: 'immersive', label: 'Immersive' }, { value: 'minimal', label: 'Minimal' }, { value: 'comfortable', label: 'Comfortable' }]} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5"><Label htmlFor="bubble-style">Message bubbles</Label><select id="bubble-style" value={settings.appearance!.bubbleStyle} onChange={(event) => set({ appearance: { bubbleStyle: event.target.value as 'soft' | 'minimal' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="soft">Soft</option><option value="minimal">Minimal</option></select></div>
-            <div className="flex flex-col gap-1.5"><Label htmlFor="conversation-width">Conversation width</Label><select id="conversation-width" value={settings.appearance!.conversationWidth} onChange={(event) => set({ appearance: { conversationWidth: event.target.value as 'narrow' | 'comfortable' | 'wide' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="narrow">Narrow</option><option value="comfortable">Comfortable</option><option value="wide">Wide</option></select></div>
-            <div className="flex flex-col gap-1.5"><Label htmlFor="message-spacing">Message spacing</Label><select id="message-spacing" value={settings.appearance!.messageSpacing} onChange={(event) => set({ appearance: { messageSpacing: event.target.value as 'compact' | 'comfortable' | 'relaxed' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="relaxed">Relaxed</option></select></div>
-            <div className="flex flex-col gap-1.5"><Label htmlFor="chat-density">Chat density</Label><select id="chat-density" value={settings.appearance!.chatDensity} onChange={(event) => set({ appearance: { chatDensity: event.target.value as 'compact' | 'comfortable' | 'spacious' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></div>
-            <div className="flex flex-col gap-1.5"><Label htmlFor="font-size">Chat font size</Label><select id="font-size" value={settings.appearance!.fontSize} onChange={(event) => set({ appearance: { fontSize: event.target.value as 'small' | 'medium' | 'large' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
-            <div className="flex flex-col gap-1.5"><Label htmlFor="background-style">Background</Label><select id="background-style" value={settings.appearance!.background} onChange={(event) => set({ appearance: { background: event.target.value as 'ambient' | 'plain' } })} className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm"><option value="ambient">Ambient</option><option value="plain">Plain</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="bubble-style">Message bubbles</Label><select id="bubble-style" value={settings.appearance!.bubbleStyle} onChange={(event) => set({ appearance: { bubbleStyle: event.target.value as 'soft' | 'minimal' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="soft">Soft</option><option value="minimal">Minimal</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="conversation-width">Conversation width</Label><select id="conversation-width" value={settings.appearance!.conversationWidth} onChange={(event) => set({ appearance: { conversationWidth: event.target.value as 'narrow' | 'comfortable' | 'wide' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="narrow">Narrow</option><option value="comfortable">Comfortable</option><option value="wide">Wide</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="message-spacing">Message spacing</Label><select id="message-spacing" value={settings.appearance!.messageSpacing} onChange={(event) => set({ appearance: { messageSpacing: event.target.value as 'compact' | 'comfortable' | 'relaxed' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="relaxed">Relaxed</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="chat-density">Chat density</Label><select id="chat-density" value={settings.appearance!.chatDensity} onChange={(event) => set({ appearance: { chatDensity: event.target.value as 'compact' | 'comfortable' | 'spacious' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="font-size">Chat font size</Label><select id="font-size" value={settings.appearance!.fontSize} onChange={(event) => set({ appearance: { fontSize: event.target.value as 'small' | 'medium' | 'large' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="background-style">Background</Label><select id="background-style" value={settings.appearance!.background} onChange={(event) => set({ appearance: { background: event.target.value as 'ambient' | 'plain' } })} className="glass-input h-10 rounded-xl px-3 text-sm"><option value="ambient">Ambient</option><option value="plain">Plain</option></select></div>
           </div>
           <Row label="Accent intensity" hint={`${settings.appearance!.accentIntensity}%`}><input aria-label="Accent intensity" type="range" min="0" max="100" value={settings.appearance!.accentIntensity} onChange={(event) => set({ appearance: { accentIntensity: Number(event.target.value) } })} /></Row>
           <Row label="Glass transparency" hint={`${settings.appearance!.glassTransparency}%`}><input aria-label="Glass transparency" type="range" min="0" max="100" value={settings.appearance!.glassTransparency} onChange={(event) => set({ appearance: { glassTransparency: Number(event.target.value) } })} /></Row>
@@ -270,7 +270,7 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="omen-custom">Custom instructions</Label>
-          <Textarea id="omen-custom" value={settings.customInstructions} maxLength={2000} placeholder="e.g. Keep answers short. I'm a B.Tech student in Pune." onChange={(e) => set({ customInstructions: e.target.value })} />
+          <Textarea id="omen-custom" value={settings.customInstructions} maxLength={2000} placeholder="e.g. Keep answers short. I'm a B.Tech student in Pune." onChange={(e) => set({ customInstructions: e.target.value })} className="glass-input" />
         </div>
       </Card>
     ),

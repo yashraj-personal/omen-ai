@@ -44,7 +44,7 @@ export function PersonalLibrary({ store, view, onOpenConversation }: { store: Om
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">{view === 'memory' ? 'A little context you’ve chosen to keep, so our conversations can feel more personal. Stored locally on this device.' : 'Responses you’ve bookmarked, kept close and stored locally on this device.'}</p>
       </header>
 
-      {view === 'saved' && <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-background/35 px-3">
+      {view === 'saved' && <div className="glass-subtle flex items-center gap-2 rounded-xl px-3">
         <Search className="size-4 text-muted-foreground" aria-hidden="true" />
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search saved messages" aria-label="Search saved messages" className="border-0 bg-transparent shadow-none focus-visible:ring-0" />
       </div>}
@@ -54,17 +54,17 @@ export function PersonalLibrary({ store, view, onOpenConversation }: { store: Om
           <div className="flex items-center gap-2"><Brain className="size-4 text-primary" /><h2 id="memory-heading" className="font-medium">Things OMEN Remembers</h2><span className="text-xs text-muted-foreground">{store.memories.length}</span></div>
           <Button type="button" variant={store.settings.memoryEnabled ? 'outline' : 'secondary'} size="sm" onClick={() => store.updateSettings({ memoryEnabled: !store.settings.memoryEnabled })} aria-pressed={store.settings.memoryEnabled}>{store.settings.memoryEnabled ? 'Memory on' : 'Memory off'}</Button>
         </div>
-        <div className="rounded-2xl border border-border/70 bg-background/25 p-4">
+        <div className="glass rounded-2xl p-4">
           <label htmlFor="new-memory" className="mb-2 block text-sm font-medium">Add a memory</label>
-          <Textarea id="new-memory" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="For example: I prefer concise explanations." maxLength={500} className="min-h-20 resize-y bg-background/40" />
+          <Textarea id="new-memory" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="For example: I prefer concise explanations." maxLength={500} className="glass-input min-h-20 resize-y" />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <label className="sr-only" htmlFor="memory-category">Memory category</label>
-            <select id="memory-category" value={category} onChange={(event) => setCategory(event.target.value as NonNullable<Memory['category']>)} className="h-9 rounded-lg border border-input bg-background px-2 text-sm text-foreground">{categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+            <select id="memory-category" value={category} onChange={(event) => setCategory(event.target.value as NonNullable<Memory['category']>)} className="glass-input h-9 rounded-lg px-2 text-sm text-foreground">{categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
             <Button type="button" size="sm" onClick={addMemory} disabled={!draft.trim()}><Plus data-icon="inline-start" /> Save memory</Button>
           </div>
         </div>
         {memories.length ? <ul className="flex flex-col gap-2">{memories.map((item) => (
-          <li key={item.id} className="rounded-xl border border-border/60 bg-background/20 p-4">
+          <li key={item.id} className="glass-subtle rounded-xl p-4">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 {editing === item.id ? <Textarea aria-label="Edit memory" value={editText} onChange={(event) => setEditText(event.target.value)} maxLength={500} className="min-h-16" /> : <p className="text-sm leading-relaxed">{item.text}</p>}
@@ -86,5 +86,5 @@ export function PersonalLibrary({ store, view, onOpenConversation }: { store: Om
 }
 
 function SavedCard({ item, onOpen, onRemove }: { item: SavedMoment; onOpen: () => void; onRemove: () => void }) {
-  return <li className="rounded-xl border border-border/60 bg-background/20 p-4"><div className="flex items-start gap-3"><button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="line-clamp-4 text-sm leading-relaxed">{item.message.content}</p><p className="mt-3 text-xs text-muted-foreground">From <span className="text-foreground/80">{item.conversationTitle}</span> · {formatDate(item.savedAt)}</p></button><Button type="button" size="icon" variant="ghost" aria-label="Remove saved moment" onClick={onRemove}><Trash2 /></Button></div></li>
+  return <li className="glass rounded-xl p-4"><div className="flex items-start gap-3"><button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><p className="line-clamp-4 text-sm leading-relaxed">{item.message.content}</p><p className="mt-3 text-xs text-muted-foreground">From <span className="text-foreground/80">{item.conversationTitle}</span> · {formatDate(item.savedAt)}</p></button><Button type="button" size="icon" variant="ghost" aria-label="Remove saved moment" onClick={onRemove}><Trash2 /></Button></div></li>
 }

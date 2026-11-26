@@ -68,7 +68,7 @@ export function Sidebar({
             autoFocus
             onBlur={(e) => { onRename(c.id, e.target.value); setRenaming(null) }}
             aria-label="Chat title"
-            className="w-full rounded-xl border border-primary/50 bg-background/60 px-3 py-2 text-sm outline-none"
+            className="glass-input w-full rounded-xl px-3 py-2 text-sm outline-none"
           />
         </form>
       ) : (
@@ -78,7 +78,7 @@ export function Sidebar({
             onClick={() => onSelect(c.id)}
             aria-current={activeId === c.id ? 'page' : undefined}
             className={cn(
-              'flex w-full items-center gap-2 rounded-xl px-3 py-2 pr-9 text-left text-sm transition-colors',
+              'glass-nav-item flex w-full items-center gap-2 rounded-xl px-3 py-2 pr-9 text-left text-sm transition-colors',
               activeId === c.id ? 'bg-sidebar-accent text-foreground shadow-[inset_2px_0_0_var(--primary)]' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
             )}
           >
@@ -87,11 +87,11 @@ export function Sidebar({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`Options for ${c.title}`}
-              className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 data-[popup-open]:opacity-100"
+              className="glass-control absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-accent hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 data-[popup-open]:opacity-100"
             >
               <MoreHorizontal className="size-4" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-44 glass-strong">
               <DropdownMenuItem onClick={() => setRenaming(c.id)}><Pencil /> Rename</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onPin(c.id)}>{c.pinned ? <PinOff /> : <Pin />} {c.pinned ? 'Unpin' : 'Pin'}</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -121,7 +121,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onNew}
-          className="flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:brightness-110 active:scale-[0.98]"
+          className="glass-blue-control flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98]"
         >
           <Plus className="size-4" /> New chat
         </button>
@@ -144,13 +144,13 @@ export function Sidebar({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search chats"
           aria-label="Search chats"
-          className="h-10 w-full rounded-xl border border-border bg-background/40 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/50"
+          className="glass-input h-10 w-full rounded-xl pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground"
         />
       </div>
 
       <nav aria-label="Personal space" className="flex flex-col gap-1">
-        <button type="button" onClick={onOpenMemory} aria-current={currentView === 'memory' ? 'page' : undefined} className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'memory' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Brain className="size-4" /> Things OMEN Remembers</button>
-        <button type="button" onClick={onOpenSaved} aria-current={currentView === 'saved' ? 'page' : undefined} className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'saved' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Bookmark className="size-4" /> Saved</button>
+        <button type="button" onClick={onOpenMemory} aria-current={currentView === 'memory' ? 'page' : undefined} className={cn('glass-nav-item flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'memory' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Brain className="size-4" /> Things OMEN Remembers</button>
+        <button type="button" onClick={onOpenSaved} aria-current={currentView === 'saved' ? 'page' : undefined} className={cn('glass-nav-item flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors', currentView === 'saved' ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground')}><Bookmark className="size-4" /> Saved</button>
       </nav>
 
       <nav aria-label="Conversations" className="scrollbar-thin -mx-1 flex-1 overflow-y-auto px-1">

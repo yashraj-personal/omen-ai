@@ -39,7 +39,7 @@ function ActionButton({ label, onClick, children }: { label: string; onClick: ()
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="hidden size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-flex"
+      className="glass-control hidden size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-flex"
     >
       {children}
     </button>
@@ -143,11 +143,11 @@ export const MessageItem = memo(function MessageItem({
             </div>
           </div>
         ) : isUser ? (
-          <div className={cn('rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,var(--cyan))] px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-primary-foreground shadow-lg shadow-primary/20 [overflow-wrap:anywhere]', bubbleStyle === 'minimal' && 'rounded-xl border border-border bg-accent text-foreground shadow-none')}>
+          <div className={cn('glass-user-message rounded-2xl rounded-br-md bg-gradient-to-br from-primary to-[color-mix(in_oklab,var(--primary)_70%,var(--cyan))] px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-primary-foreground [overflow-wrap:anywhere]', bubbleStyle === 'minimal' && 'rounded-xl border border-border bg-accent text-foreground shadow-none')}>
             {message.content}
           </div>
         ) : (
-          <div className="w-full rounded-xl border-l-2 border-primary/30 bg-background/20 px-4 py-3 sm:bg-transparent">
+          <div className="glass-assistant-message w-full rounded-xl px-4 py-3 sm:bg-transparent">
             {message.notes?.length ? (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {message.notes.map((n, i) => (
@@ -215,11 +215,11 @@ export const MessageItem = memo(function MessageItem({
             {!isUser && isLast && !disabled && <ActionButton label="Regenerate reply" onClick={() => onRegenerate(message.id)}><RefreshCw className="size-3.5" /></ActionButton>}
             {!isUser && !disabled && <ActionButton label="Delete message" onClick={() => onDelete(message.id)}><Trash2 className="size-3.5" /></ActionButton>}
             <details className="relative sm:hidden">
-              <summary aria-label={`More actions for ${isUser ? 'your message' : "OMEN's reply"}`} title="More message actions" className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <summary aria-label={`More actions for ${isUser ? 'your message' : "OMEN's reply"}`} title="More message actions" className="glass-control flex size-8 cursor-pointer list-none items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal className="size-4" />
                 <span className="sr-only">More message actions</span>
               </summary>
-              <div role="group" aria-label="Message actions" className="absolute bottom-full right-0 z-20 mb-2 flex min-w-48 flex-col gap-0.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl">
+              <div role="group" aria-label="Message actions" className="glass-strong absolute bottom-full right-0 z-20 mb-2 flex min-w-48 flex-col gap-0.5 rounded-xl p-1.5 text-popover-foreground">
                 {message.content && <MobileAction label="Copy message" onClick={() => { void copy() }}><Copy className="size-4" /></MobileAction>}
                 {isUser && !disabled && <MobileAction label="Edit and resend" onClick={() => setEditing(true)}><Pencil className="size-4" /></MobileAction>}
                 {!isUser && message.content && <MobileAction label={isBookmarked ? 'Remove bookmark' : 'Save reply'} onClick={() => onBookmark(message)}><Bookmark className={cn('size-4', isBookmarked && 'fill-current text-primary')} /></MobileAction>}
