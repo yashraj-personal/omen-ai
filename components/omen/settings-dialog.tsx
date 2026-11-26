@@ -1,8 +1,8 @@
 'use client'
 
-import { Brain, Cpu, Database, Info, Mic, Palette, Server, Sparkles, Trash2, User } from 'lucide-react'
+import { Brain, Cpu, Database, ImagePlus, Info, Mic, Palette, Server, Sparkles, Trash2, User } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import useSWR from 'swr'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -50,6 +50,28 @@ const ACCENTS: { id: Accent; color: string }[] = [
 
 const CF_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct']
 const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
+
+async function optimizeProfilePhoto(file: File) {
+  const supportedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!supportedTypes.includes(file.type)) throw new Error('Choose a JPG, PNG, or WebP image.')
+  if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image smaller than 8 MB.')
+
+  const bitmap = await createImageBitmap(file)
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const edge = Math.min(bitmap.width, bitmap.height)
+    const left = (bitmap.width - edge) / 2
+    const top = (bitmap.height - edge) / 2
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('This browser could not process the image.')
+    context.drawImage(bitmap, left, top, edge, edge, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/webp', 0.82)
+  } finally {
+    bitmap.close()
+  }
+}
 
 function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -105,9 +127,24 @@ function ModelSelect({ id, value, options, onChange }: { id: string; value: stri
 export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; onOpenChange: (open: boolean) => void; store: OmenStore }) {
   const [section, setSection] = useState<SectionId>('general')
   const [newMemory, setNewMemory] = useState('')
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const { theme, setTheme } = useTheme()
   const { settings, updateSettings: set } = store
   const { data: status, error: statusError, mutate } = useSWR(open ? 'gateway-status' : null, fetchStatus, { refreshInterval: open ? 15000 : 0 })
+
+  const handleProfilePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+
+    try {
+      set({ profilePhoto: await optimizeProfilePhoto(file) })
+      toast.success('Profile photo updated.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not update the profile photo.')
+    }
+  }
 
   const providerState = (id: 'cloudflare' | 'gemini') => {
     const p = status?.providers.find((x) => x.id === id)
@@ -120,7 +157,24 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
 
   const content: Record<SectionId, React.ReactNode> = {
     general: (
-      <Card title="Profile" description="Stored only on this device.">
+      <Card title="Profile customization" description="Personalize your local profile with a name and photo.">
+        <div className="flex items-center gap-4">
+          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-cyan text-xl font-semibold text-primary-foreground" aria-hidden="true">
+            {settings.profilePhoto ? <img src={settings.profilePhoto} alt="" className="size-full object-cover" /> : (settings.userName || 'You').charAt(0).toUpperCase()}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input ref={photoInputRef} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProfilePhoto} className="sr-only" aria-label="Choose profile photo" />
+            <Button type="button" variant="outline" size="sm" onClick={() => photoInputRef.current?.click()}>
+              <ImagePlus data-icon="inline-start" /> {settings.profilePhoto ? 'Change photo' : 'Add photo'}
+            </Button>
+            {settings.profilePhoto && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => { set({ profilePhoto: undefined }); toast.success('Profile photo removed.') }}>
+                Remove photo
+              </Button>
+            )}
+            <p className="w-full text-xs text-muted-foreground">JPG, PNG, or WebP · max 8 MB. Cropped and optimized on this device.</p>
+          </div>
+        </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="omen-name">What should OMEN call you?</Label>
           <Input id="omen-name" value={settings.userName} maxLength={60} placeholder="Your name" onChange={(e) => set({ userName: e.target.value })} />
@@ -252,14 +306,21 @@ export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; o
       </Card>
     ),
     voice: (
-      <Card title="Voice input" description="Uses your browser's built-in speech recognition. Free, no keys needed.">
-        <Segmented
-          label="Voice language"
-          value={settings.voiceLang}
-          onChange={(v) => set({ voiceLang: v })}
-          options={[{ value: 'auto', label: 'Auto' }, { value: 'en-IN', label: 'English (IN)' }, { value: 'hi-IN', label: 'हिंदी' }, { value: 'en-US', label: 'English (US)' }]}
-        />
-      </Card>
+      <>
+        <Card title="Voice input" description="Uses your browser's built-in speech recognition. Free, no keys needed.">
+          <Segmented
+            label="Voice language"
+            value={settings.voiceLang}
+            onChange={(v) => set({ voiceLang: v })}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'en-IN', label: 'English (IN)' }, { value: 'hi-IN', label: 'हिंदी' }, { value: 'en-US', label: 'English (US)' }]}
+          />
+        </Card>
+        <Card title="Chat sounds" description="Play the provided sounds when chats start, end, and OMEN replies.">
+          <Row label="Enable chat sounds" hint="Sound playback follows your browser's audio permissions.">
+            <Switch checked={settings.chatSounds} onCheckedChange={(v) => set({ chatSounds: v })} aria-label="Enable chat sounds" />
+          </Row>
+        </Card>
+      </>
     ),
     data: (
       <>

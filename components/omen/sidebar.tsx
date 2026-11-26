@@ -13,6 +13,7 @@ export function Sidebar({
   conversations,
   activeId,
   userName,
+  profilePhoto,
   onNew,
   onTemporary,
   onSelect,
@@ -24,6 +25,7 @@ export function Sidebar({
   conversations: Conversation[]
   activeId: string | null
   userName: string
+  profilePhoto?: string
   onNew: () => void
   onTemporary: () => void
   onSelect: (id: string) => void
@@ -171,8 +173,8 @@ export function Sidebar({
         onClick={onSettings}
         className="glass flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:border-primary/40"
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-cyan text-sm font-semibold text-primary-foreground">
-          {(userName || 'You').charAt(0).toUpperCase()}
+        <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-cyan text-sm font-semibold text-primary-foreground" aria-hidden="true">
+          {profilePhoto ? <img src={profilePhoto} alt="" className="size-full object-cover" /> : (userName || 'You').charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{userName || 'You'}</span>

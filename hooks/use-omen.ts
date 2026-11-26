@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'blue',
   temperature: 0.7,
   webSearch: false,
+  chatSounds: true,
 }
 
 const CONTEXT_MESSAGES = 24
