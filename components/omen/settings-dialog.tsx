@@ -1,0 +1,327 @@
+'use client'
+
+import { Brain, Cpu, Database, Info, Mic, Palette, Server, Sparkles, Trash2, User } from 'lucide-react'
+import { useTheme } from 'next-themes'
+import { useState } from 'react'
+import useSWR from 'swr'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { exportAllData } from '@/lib/db'
+import { downloadJson } from '@/lib/export'
+import { GATEWAY_URL, fetchStatus } from '@/lib/gateway-client'
+import { cn } from '@/lib/utils'
+import type { OmenStore } from '@/hooks/use-omen'
+import type { Accent, Settings } from '@/types/chat'
+import type { PersonalityId } from '@/lib/gateway/persona'
+import { OmenMascot } from './mascot'
+
+const SECTIONS = [
+  { id: 'general', label: 'General', icon: User },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'providers', label: 'AI Providers', icon: Server },
+  { id: 'models', label: 'Model Selection', icon: Cpu },
+  { id: 'personality', label: 'Personality', icon: Sparkles },
+  { id: 'memory', label: 'Memory', icon: Brain },
+  { id: 'voice', label: 'Voice', icon: Mic },
+  { id: 'data', label: 'Data & Privacy', icon: Database },
+  { id: 'about', label: 'About', icon: Info },
+] as const
+type SectionId = (typeof SECTIONS)[number]['id']
+
+const PERSONALITIES: { id: PersonalityId; label: string; desc: string }[] = [
+  { id: 'best-friend', label: 'Best Friend', desc: 'Warm, casual, supportive' },
+  { id: 'professional', label: 'Professional', desc: 'Concise and polished' },
+  { id: 'study', label: 'Study Assistant', desc: 'Step-by-step teaching' },
+  { id: 'coding', label: 'Coding Assistant', desc: 'Senior pair-programmer' },
+  { id: 'custom', label: 'Custom', desc: 'Your own instructions' },
+]
+
+const ACCENTS: { id: Accent; color: string }[] = [
+  { id: 'blue', color: '#278bff' },
+  { id: 'cyan', color: '#0fb5e8' },
+  { id: 'indigo', color: '#4f6bff' },
+  { id: 'emerald', color: '#13b582' },
+]
+
+const CF_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fast', '@cf/meta/llama-3.2-3b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct']
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
+
+function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="glass rounded-2xl p-4">
+      <h3 className="font-medium">{title}</h3>
+      {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+      <div className="mt-3 flex flex-col gap-3">{children}</div>
+    </section>
+  )
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-sm">{label}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-background/50 p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn('flex-1 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-all', value === o.value ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground')}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function ModelSelect({ id, value, options, onChange }: { id: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 font-mono text-sm outline-none focus:border-primary/50">
+      {(options.includes(value) ? options : [value, ...options]).map((m) => (
+        <option key={m} value={m}>{m}</option>
+      ))}
+    </select>
+  )
+}
+
+export function SettingsDialog({ open, onOpenChange, store }: { open: boolean; onOpenChange: (open: boolean) => void; store: OmenStore }) {
+  const [section, setSection] = useState<SectionId>('general')
+  const [newMemory, setNewMemory] = useState('')
+  const { theme, setTheme } = useTheme()
+  const { settings, updateSettings: set } = store
+  const { data: status, error: statusError, mutate } = useSWR(open ? 'gateway-status' : null, fetchStatus, { refreshInterval: open ? 15000 : 0 })
+
+  const providerState = (id: 'cloudflare' | 'gemini') => {
+    const p = status?.providers.find((x) => x.id === id)
+    if (!p) return { label: statusError ? 'Gateway unreachable' : 'Checking…', tone: 'muted' }
+    if (!p.configured) return { label: 'Not configured', tone: 'muted' }
+    if (p.cooldownUntil && p.cooldownUntil > Date.now()) return { label: `Cooling down · ${p.lastError?.message ?? 'temporarily unavailable'}`, tone: 'warn' }
+    if (p.lastError) return { label: `Ready · last error: ${p.lastError.message}`, tone: 'warn' }
+    return { label: 'Ready', tone: 'ok' }
+  }
+
+  const content: Record<SectionId, React.ReactNode> = {
+    general: (
+      <Card title="Profile" description="Stored only on this device.">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="omen-name">What should OMEN call you?</Label>
+          <Input id="omen-name" value={settings.userName} maxLength={60} placeholder="Your name" onChange={(e) => set({ userName: e.target.value })} />
+        </div>
+        <Row label="Web search by default" hint="Uses the free search provider configured on your gateway.">
+          <Switch checked={settings.webSearch} onCheckedChange={(v) => set({ webSearch: v })} aria-label="Web search by default" />
+        </Row>
+      </Card>
+    ),
+    appearance: (
+      <Card title="Theme">
+        <Segmented label="Theme" value={(theme ?? 'dark') as 'dark' | 'light' | 'system'} onChange={setTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }]} />
+        <Row label="Accent colour">
+          <div className="flex gap-2" role="radiogroup" aria-label="Accent colour">
+            {ACCENTS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={settings.accent === a.id}
+                aria-label={a.id}
+                onClick={() => set({ accent: a.id })}
+                className={cn('size-8 rounded-full ring-offset-2 ring-offset-background transition-all', settings.accent === a.id && 'ring-2 ring-foreground')}
+                style={{ background: a.color }}
+              />
+            ))}
+          </div>
+        </Row>
+      </Card>
+    ),
+    providers: (
+      <>
+        <Card title="Routing" description="Auto tries Cloudflare first and silently falls back to Gemini on quota or outage.">
+          <Segmented
+            label="Provider mode"
+            value={settings.providerMode}
+            onChange={(v) => set({ providerMode: v })}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'cloudflare', label: 'Cloudflare only' }, { value: 'gemini', label: 'Gemini only' }]}
+          />
+        </Card>
+        {(['cloudflare', 'gemini'] as const).map((id) => {
+          const s = providerState(id)
+          return (
+            <Card key={id} title={id === 'cloudflare' ? 'Cloudflare Workers AI' : 'Google Gemini (free tier)'}>
+              <Row label="Enabled" hint={s.label}>
+                <div className="flex items-center gap-3">
+                  <span className={cn('size-2 rounded-full', s.tone === 'ok' ? 'bg-emerald-400' : s.tone === 'warn' ? 'bg-amber-400' : 'bg-muted-foreground/50')} aria-hidden="true" />
+                  <Switch checked={settings.enabled[id]} onCheckedChange={(v) => set({ enabled: { ...settings.enabled, [id]: v } })} aria-label={`Enable ${id}`} />
+                </div>
+              </Row>
+            </Card>
+          )
+        })}
+        <p className="px-1 text-xs text-muted-foreground">
+          Gateway: <code className="font-mono">{GATEWAY_URL}</code> · {status ? (status.runtime === 'cloudflare-worker' ? 'Cloudflare Worker' : 'Vercel') : '—'}{' '}
+          <button type="button" className="underline underline-offset-2" onClick={() => mutate()}>Refresh</button>
+        </p>
+      </>
+    ),
+    models: (
+      <>
+        <Card title="Cloudflare model" description="Free-tier eligible Workers AI models.">
+          <ModelSelect id="cf-model" value={settings.models.cloudflare} options={CF_MODELS} onChange={(v) => set({ models: { ...settings.models, cloudflare: v } })} />
+        </Card>
+        <Card title="Gemini model" description="Models available on the Gemini free tier.">
+          <ModelSelect id="gm-model" value={settings.models.gemini} options={GEMINI_MODELS} onChange={(v) => set({ models: { ...settings.models, gemini: v } })} />
+        </Card>
+        <Card title="Creativity" description={`Temperature ${settings.temperature.toFixed(1)}`}>
+          <input type="range" min={0} max={1.2} step={0.1} value={settings.temperature} onChange={(e) => set({ temperature: Number(e.target.value) })} aria-label="Temperature" className="w-full accent-[var(--primary)]" />
+        </Card>
+      </>
+    ),
+    personality: (
+      <Card title="Personality mode">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {PERSONALITIES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={settings.personality === p.id}
+              onClick={() => set({ personality: p.id })}
+              className={cn('rounded-xl border px-3 py-2.5 text-left transition-all', settings.personality === p.id ? 'border-primary bg-primary/12' : 'border-border hover:border-primary/40')}
+            >
+              <span className="block text-sm font-medium">{p.label}</span>
+              <span className="block text-xs text-muted-foreground">{p.desc}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="omen-custom">Custom instructions</Label>
+          <Textarea id="omen-custom" value={settings.customInstructions} maxLength={2000} placeholder="e.g. Keep answers short. I'm a B.Tech student in Pune." onChange={(e) => set({ customInstructions: e.target.value })} />
+        </div>
+      </Card>
+    ),
+    memory: (
+      <Card title="Local memory" description='OMEN only remembers what is listed here. Say "remember that …" in chat or add items below.'>
+        <Row label="Use memory in replies">
+          <Switch checked={settings.memoryEnabled} onCheckedChange={(v) => set({ memoryEnabled: v })} aria-label="Use memory" />
+        </Row>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!newMemory.trim()) return
+            store.addMemory(newMemory)
+            setNewMemory('')
+          }}
+        >
+          <Input value={newMemory} onChange={(e) => setNewMemory(e.target.value)} placeholder="e.g. I prefer Hinglish replies" aria-label="New memory" />
+          <Button type="submit">Add</Button>
+        </form>
+        {store.memories.length ? (
+          <ul className="flex flex-col gap-1.5">
+            {store.memories.map((m) => (
+              <li key={m.id} className="flex items-center gap-2 rounded-xl bg-background/50 px-3 py-2 text-sm">
+                <span className="flex-1 [overflow-wrap:anywhere]">{m.text}</span>
+                <button type="button" onClick={() => store.removeMemory(m.id)} aria-label={`Forget: ${m.text}`} className="rounded-md p-1 text-muted-foreground hover:text-destructive">
+                  <Trash2 className="size-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No memories saved.</p>
+        )}
+        {store.memories.length > 0 && (
+          <Button variant="outline" onClick={() => store.clearMemories().then(() => toast.success('Memory cleared.'))}>Clear all memories</Button>
+        )}
+      </Card>
+    ),
+    voice: (
+      <Card title="Voice input" description="Uses your browser's built-in speech recognition. Free, no keys needed.">
+        <Segmented
+          label="Voice language"
+          value={settings.voiceLang}
+          onChange={(v) => set({ voiceLang: v })}
+          options={[{ value: 'auto', label: 'Auto' }, { value: 'en-IN', label: 'English (IN)' }, { value: 'hi-IN', label: 'हिंदी' }, { value: 'en-US', label: 'English (US)' }]}
+        />
+      </Card>
+    ),
+    data: (
+      <>
+        <Card title="Your data stays here" description="Chats, memories and settings are stored in this browser (IndexedDB). Messages are sent to the AI provider only to generate a reply.">
+          <Button variant="outline" onClick={async () => downloadJson(`omen-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportAllData())}>Export all data (JSON)</Button>
+        </Card>
+        <Card title="Danger zone">
+          <Button
+            variant="destructive"
+            onClick={async () => {
+              if (!window.confirm('Delete all chats, memories and settings from this device? This cannot be undone.')) return
+              await store.wipeEverything()
+              toast.success('All local data deleted.')
+              onOpenChange(false)
+            }}
+          >
+            Delete everything
+          </Button>
+        </Card>
+      </>
+    ),
+    about: (
+      <Card title="OMEN AI">
+        <div className="flex items-center gap-4">
+          <OmenMascot size={72} float />
+          <div className="text-sm">
+            <p className="font-medium">Your AI. Your Best Friend. Your Space.</p>
+            <p className="text-muted-foreground">Powered by Cloudflare Workers AI and Google Gemini free tiers with automatic fallback. Zero-cost by design.</p>
+          </div>
+        </div>
+      </Card>
+    ),
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="glass-strong flex h-[min(42rem,90dvh)] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-3xl">
+        <DialogHeader className="border-b border-border px-5 py-4">
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription className="sr-only">Configure OMEN AI</DialogDescription>
+        </DialogHeader>
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <nav aria-label="Settings sections" className="scrollbar-thin flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2 sm:w-52 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
+            {SECTIONS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSection(s.id)}
+                aria-current={section === s.id ? 'page' : undefined}
+                className={cn('flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm whitespace-nowrap transition-colors', section === s.id ? 'bg-primary/15 text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
+              >
+                <s.icon className={cn('size-4', section === s.id && 'text-primary')} /> {s.label}
+              </button>
+            ))}
+          </nav>
+          <div key={section} className="scrollbar-thin flex-1 animate-in fade-in slide-in-from-bottom-1 space-y-3 overflow-y-auto p-4 duration-300">
+            {content[section]}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export type { Settings }
