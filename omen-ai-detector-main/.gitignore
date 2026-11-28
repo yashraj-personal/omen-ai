@@ -1,0 +1,35 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# onnxruntime-web runtime, copied from node_modules by scripts/copy-ort-assets.mjs
+/public/ort/
+
+# CIFAKE baseline workspace (dataset + training outputs are never committed)
+/ml/cifake/data/
+/ml/cifake/outputs/
+/ml/cifake/.venv/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

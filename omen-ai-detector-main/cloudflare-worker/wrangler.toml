@@ -1,0 +1,25 @@
+name = "omen-ai-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# Workers AI binding — reachable as env.AI.
+# On the Workers FREE plan, usage beyond the daily free Neuron allocation fails
+# with an error instead of billing you. Never upgrade the plan if you want ₹0.
+[ai]
+binding = "AI"
+
+[vars]
+CLOUDFLARE_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_ALLOWED_MODELS = "gemini-3.5-flash-lite"
+# Comma-separated origins of your frontend, e.g. "https://omen-ai.vercel.app"
+ALLOWED_ORIGINS = "http://localhost:3000"
+SEARCH_PROVIDER = "wikipedia"
+RATE_LIMIT_PER_MINUTE = "20"
+ENABLE_TEST_ROUTES = "false"
+
+# Secrets (set with `wrangler secret put <NAME>`, never commit them):
+#   GEMINI_API_KEY
+#   TURNSTILE_SECRET_KEY
+#   OMEN_SESSION_SECRET
+#   TAVILY_API_KEY   (optional)
