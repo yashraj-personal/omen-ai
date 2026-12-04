@@ -2,15 +2,16 @@ import { classifyHttpError, ProviderError, toProviderError } from '../errors'
 import { readSseData } from '../sse'
 import type { GatewayMessage } from '../types'
 import type { ProviderAdapter, ProviderRunInput } from './types'
+import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '../gemini-models'
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+export { DEFAULT_GEMINI_MODEL }
 
 /**
  * Only models that Google offers on the Gemini API free tier. Requests for any
  * other model are rejected so a misconfiguration can never reach a paid model.
  * Override with the GEMINI_ALLOWED_MODELS env var (comma-separated).
  */
-export const DEFAULT_GEMINI_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']
+export const DEFAULT_GEMINI_FREE_MODELS = [...GEMINI_MODELS]
 
 function toGeminiContents(messages: GatewayMessage[]) {
   return messages

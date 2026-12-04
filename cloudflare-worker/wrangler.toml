@@ -10,8 +10,8 @@ binding = "AI"
 
 [vars]
 CLOUDFLARE_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
-GEMINI_MODEL = "gemini-2.5-flash"
-GEMINI_ALLOWED_MODELS = "gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash,gemini-2.0-flash-lite"
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_ALLOWED_MODELS = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"
 # Comma-separated origins of your frontend, e.g. "https://omen-ai.vercel.app"
 ALLOWED_ORIGINS = "http://localhost:3000"
 SEARCH_PROVIDER = "wikipedia"

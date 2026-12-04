@@ -6,6 +6,7 @@ import * as db from '@/lib/db'
 import { attachmentsToContext } from '@/lib/files'
 import { GatewayHttpError, search, streamChat } from '@/lib/gateway-client'
 import { detectLanguage } from '@/lib/language'
+import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@/lib/gateway/gemini-models'
 import { looksSensitive, relevantMemories } from '@/lib/memory'
 import type { AppearanceSettings, Attachment, ChatMessage, Conversation, Memory, SavedMoment, Settings } from '@/types/chat'
 
@@ -15,7 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   customInstructions: '',
   providerMode: 'auto',
   enabled: { cloudflare: true, gemini: true },
-  models: { cloudflare: '@cf/meta/llama-3.1-8b-instruct-fast', gemini: 'gemini-2.5-flash' },
+  models: { cloudflare: '@cf/meta/llama-3.1-8b-instruct-fast', gemini: DEFAULT_GEMINI_MODEL },
   memoryEnabled: true,
   voiceLang: 'auto',
   accent: 'blue',
@@ -59,7 +60,17 @@ export function useOmen() {
         setConversations(c)
         setMemories(m)
         setSavedMoments(saved)
-        if (s) setSettingsState({ ...DEFAULT_SETTINGS, ...s, enabled: { ...DEFAULT_SETTINGS.enabled, ...s.enabled }, models: { ...DEFAULT_SETTINGS.models, ...s.models }, appearance: { ...DEFAULT_SETTINGS.appearance!, ...s.appearance } })
+        if (s) {
+          const savedGeminiModel = s.models?.gemini
+          const geminiModel = GEMINI_MODELS.includes(savedGeminiModel as (typeof GEMINI_MODELS)[number]) ? savedGeminiModel! : DEFAULT_GEMINI_MODEL
+          setSettingsState({
+            ...DEFAULT_SETTINGS,
+            ...s,
+            enabled: { ...DEFAULT_SETTINGS.enabled, ...s.enabled },
+            models: { ...DEFAULT_SETTINGS.models, ...s.models, gemini: geminiModel },
+            appearance: { ...DEFAULT_SETTINGS.appearance!, ...s.appearance },
+          })
+        }
       })
       .catch(() => toast.error('Local storage is unavailable. Chats will not be saved in this browser.'))
       .finally(() => !cancelled && setReady(true))
