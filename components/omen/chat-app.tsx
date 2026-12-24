@@ -3,6 +3,7 @@
 import { ArrowDown, Ghost, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
 import { ThemeToggle } from '@/components/omen/theme-toggle'
 import { ModeSwitcher } from '@/components/omen/mode-switcher'
+import { SnowToggle } from '@/components/omen/snow-toggle'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -170,7 +171,7 @@ export function ChatApp() {
       </Sheet>
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        {currentView === 'chat' && <Snowfall active={!isStreaming} />}
+        {currentView === 'chat' && <Snowfall active={settings.snowEnabled && !isStreaming} />}
         <header className="pt-safe z-10 flex shrink-0 items-center gap-2 px-3 py-2 md:px-4">
           <button type="button" onClick={() => setMobileNav(true)} aria-label="Open menu" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden">
             <Menu className="size-5" />
@@ -191,6 +192,7 @@ export function ChatApp() {
             )}
           </div>
           <ModeSwitcher value={settings.personality} onChange={(personality) => store.updateSettings({ personality })} />
+          <SnowToggle enabled={settings.snowEnabled} onChange={(snowEnabled) => store.updateSettings({ snowEnabled })} />
           <ThemeToggle />
           <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
@@ -212,7 +214,7 @@ export function ChatApp() {
               onOpenConversation={(id) => { setCurrentView('chat'); selectChat(id) }}
             />
           ) : empty ? (
-            <Welcome name={settings.userName} coding={settings.personality === 'coding'} onPick={(text) => setPrefill({ text, nonce: Date.now() })} conversations={store.conversations} onSelectConversation={selectChat} snowing={!isStreaming}>
+            <Welcome name={settings.userName} coding={settings.personality === 'coding'} onPick={(text) => setPrefill({ text, nonce: Date.now() })} conversations={store.conversations} onSelectConversation={selectChat} snowing={settings.snowEnabled && !isStreaming} snowEnabled={settings.snowEnabled}>
               {composer(true)}
             </Welcome>
           ) : (
@@ -253,7 +255,7 @@ export function ChatApp() {
               )}
             </AnimatePresence>
             <div className={cn('mx-auto w-full max-w-3xl')}>
-              <SnowPile active={!isStreaming}>{composer()}</SnowPile>
+              <SnowPile active={settings.snowEnabled && !isStreaming}>{composer()}</SnowPile>
             </div>
             <p className="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-muted-foreground">OMEN can make mistakes. Check important info.</p>
           </div>

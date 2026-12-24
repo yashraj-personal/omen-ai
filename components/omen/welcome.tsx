@@ -17,7 +17,7 @@ const SUGGESTIONS = [
   { icon: Heart, title: 'I have something to ask', subtitle: 'Start wherever feels right', prompt: 'I have something to ask you.' },
 ]
 
-export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation, snowing }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void; snowing: boolean }) {
+export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation, snowing, snowEnabled }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void; snowing: boolean; snowEnabled: boolean }) {
   const [suggestionOffset, setSuggestionOffset] = useState(0)
   const visibleSuggestions = Array.from({ length: 4 }, (_, index) => SUGGESTIONS[(suggestionOffset + index) % SUGGESTIONS.length])
 
@@ -28,8 +28,8 @@ export function Welcome({ name, coding, onPick, children, conversations, onSelec
       </div>
       <motion.div data-omen-motion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5 }} className="text-center">
         <h1 className="flex items-center justify-center gap-2.5 text-balance font-serif text-3xl tracking-tight sm:text-4xl">
-          <Snowflake className="size-7 shrink-0 text-primary" aria-hidden="true" />
-          Snow day{name ? `, ${name}` : ''}?
+          {snowEnabled && <Snowflake className="size-7 shrink-0 text-primary" aria-hidden="true" />}
+          {snowEnabled ? `Snow day${name ? `, ${name}` : ''}?` : name ? `Hey, ${name}` : 'What’s on your mind?'}
         </h1>
       </motion.div>
 

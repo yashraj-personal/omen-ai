@@ -89,6 +89,7 @@ export interface Settings {
   temperature: number
   webSearch: boolean
   chatSounds: boolean
+  snowEnabled: boolean
   profilePhoto?: string
   appearance?: AppearanceSettings
 }

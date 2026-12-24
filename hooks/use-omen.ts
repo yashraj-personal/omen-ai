@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   temperature: 0.7,
   webSearch: false,
   chatSounds: true,
+  snowEnabled: true,
   appearance: { preset: 'immersive', bubbleStyle: 'soft', conversationWidth: 'comfortable', messageSpacing: 'comfortable', chatDensity: 'comfortable', fontSize: 'medium', accentIntensity: 70, glassTransparency: 55, surfaceContrast: 60, background: 'ambient', animationIntensity: 'subtle', soundEffects: true },
 }
 
