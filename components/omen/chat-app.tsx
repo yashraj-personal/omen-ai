@@ -2,6 +2,7 @@
 
 import { ArrowDown, Ghost, Menu, PanelLeftClose, PanelLeftOpen, SquarePen } from 'lucide-react'
 import { ThemeToggle } from '@/components/omen/theme-toggle'
+import { ModeSwitcher } from '@/components/omen/mode-switcher'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -189,6 +190,7 @@ export function ChatApp() {
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground"><Ghost className="size-3" /> Temporary</span>
             )}
           </div>
+          <ModeSwitcher value={settings.personality} onChange={(personality) => store.updateSettings({ personality })} />
           <ThemeToggle />
           <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
