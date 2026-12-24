@@ -11,6 +11,7 @@ import { speechLangFor } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import type { Attachment, Settings } from '@/types/chat'
 import { OmenWheel } from './mascot'
+import { useSnowDay } from './snow-day/snow-day'
 
 export function Composer({
   onSend,
@@ -29,6 +30,7 @@ export function Composer({
   large?: boolean
   prefill?: { text: string; nonce: number }
 }) {
+  const snowDay = useSnowDay()
   const [text, setText] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [processing, setProcessing] = useState(0)
@@ -110,6 +112,7 @@ export function Composer({
 
   return (
     <div
+      data-snow-anchor
       className={cn('glass-strong relative w-full rounded-3xl p-2 transition-shadow focus-within:glow-ring', large && 'sm:p-3')}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -151,7 +154,10 @@ export function Composer({
         ref={textareaRef}
         rows={1}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          if (large) snowDay.considerDraft(e.target.value)
+        }}
         onPaste={(e) => {
           if (e.clipboardData.files.length) {
             e.preventDefault()

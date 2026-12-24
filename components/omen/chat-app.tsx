@@ -16,6 +16,7 @@ import { Sidebar } from './sidebar'
 import { TurnstileGate } from './turnstile-gate'
 import { Welcome } from './welcome'
 import { PersonalLibrary } from './personal-library'
+import { SnowDayLayer, SnowDayProvider, SnowDayToggle } from './snow-day/snow-day'
 
 export function ChatApp() {
   const store = useOmen()
@@ -139,8 +140,10 @@ export function ChatApp() {
   }
 
   const empty = active.messages.length === 0
+  const onHome = currentView === 'chat' && empty
 
   return (
+    <SnowDayProvider autoEnabled={appearance.animationIntensity !== 'off'}>
     <MotionConfig reducedMotion={appearance.animationIntensity === 'subtle' ? 'user' : 'always'} transition={appearance.animationIntensity === 'off' ? { duration: 0 } : undefined}>
     <div className="flex h-dvh overflow-hidden">
       <AmbientBackground />
@@ -187,6 +190,7 @@ export function ChatApp() {
               <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground"><Ghost className="size-3" /> Temporary</span>
             )}
           </div>
+          {onHome && <SnowDayToggle />}
           <ThemeToggle />
           <button type="button" onClick={() => startNewChat()} aria-label="New chat" className="glass-control flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
             <SquarePen className="size-5" />
@@ -255,7 +259,9 @@ export function ChatApp() {
       </main>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} store={store} />
+      <SnowDayLayer visible={onHome} />
     </div>
     </MotionConfig>
+    </SnowDayProvider>
   )
 }

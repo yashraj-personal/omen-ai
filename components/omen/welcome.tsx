@@ -1,9 +1,10 @@
 'use client'
 
-import { BookOpen, Code2, Heart, Lightbulb, MessageCircle, RefreshCw } from 'lucide-react'
+import { BookOpen, Code2, Heart, Lightbulb, MessageCircle, RefreshCw, Snowflake } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { OmenCoder, OmenMascot } from './mascot'
+import { useSnowDay } from './snow-day/snow-day'
 
 const SUGGESTIONS = [
   { icon: Heart, title: "Let's talk", subtitle: 'I’m here for whatever’s on your mind', prompt: 'Yaar, let’s talk. I have something on my mind.' },
@@ -22,6 +23,7 @@ function greeting() {
 }
 
 export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void }) {
+  const { active: snowDay } = useSnowDay()
   const [suggestionOffset, setSuggestionOffset] = useState(0)
   const visibleSuggestions = Array.from({ length: 4 }, (_, index) => SUGGESTIONS[(suggestionOffset + index) % SUGGESTIONS.length])
 
@@ -33,10 +35,22 @@ export function Welcome({ name, coding, onPick, children, conversations, onSelec
       <motion.div data-omen-motion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5 }} className="text-center">
         <p className="mb-2 text-xs font-medium tracking-[0.18em] text-primary uppercase">A little space for you</p>
         <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
-          {greeting()}{name ? `, ${name}` : ''}
+          {snowDay ? (
+            <span className="inline-flex items-center justify-center gap-2 sm:gap-2.5">
+              <Snowflake aria-hidden="true" strokeWidth={2.25} className="snow-greeting-icon size-6 shrink-0 text-primary sm:size-7" />
+              <span>Snow day{name ? `, ${name}` : ''}?</span>
+            </span>
+          ) : (
+            <>
+              {greeting()}
+              {name ? `, ${name}` : ''}
+            </>
+          )}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-pretty text-sm text-muted-foreground">
-          Good to see you. What’s on your mind? Talk naturally in English, हिंदी or Hinglish — I’m listening.
+          {snowDay
+            ? 'It’s snowing outside — scoop some snow, build a snowman, and tell me what’s on your mind.'
+            : 'Good to see you. What’s on your mind? Talk naturally in English, हिंदी or Hinglish — I’m listening.'}
         </p>
       </motion.div>
 

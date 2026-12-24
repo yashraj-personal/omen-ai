@@ -89,6 +89,14 @@
   --sidebar-accent-foreground: #0a1428;
   --sidebar-border: rgb(31 124 240 / 0.14);
   --sidebar-ring: #278bff;
+  /* Snow day easter egg */
+  --snow: #ffffff;
+  --snow-shade: #b5cdee;
+  --snow-rim: rgb(31 124 240 / 0.3);
+  --snow-carrot: #ff8d54;
+  --snow-twig: #7088aa;
+  --snow-ink: #0b1424;
+  --snow-shadow: rgb(10 20 40 / 0.2);
 }
 
 /* Dark (default) theme — deep navy with electric-blue accents */
@@ -134,6 +142,14 @@
   --sidebar-accent-foreground: #f4f8ff;
   --sidebar-border: rgb(120 175 255 / 0.1);
   --sidebar-ring: #3d9fff;
+  /* Snow day easter egg */
+  --snow: #f9fcff;
+  --snow-shade: #bcd2ef;
+  --snow-rim: rgb(120 180 255 / 0.42);
+  --snow-carrot: #ff9a62;
+  --snow-twig: #93a9c8;
+  --snow-ink: #071020;
+  --snow-shadow: rgb(2 8 22 / 0.44);
 }
 
 /* Accent variants (set via data-accent on <html>) */
@@ -228,6 +244,7 @@
 @keyframes omen-caret { 50% { opacity: 0; } }
 
 .animate-float { animation: omen-float 6s ease-in-out infinite; }
+.snow-greeting-icon { animation: omen-spin 26s linear infinite; }
 .animate-wheel { animation: omen-spin 1.6s linear infinite; }
 .animate-aurora { animation: omen-aurora 18s ease-in-out infinite; }
 .typing-dot { animation: omen-dot 1.2s ease-in-out infinite; }
