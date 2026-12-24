@@ -9,15 +9,20 @@ const STEP = 4, REST = 8, MAX_SNOW = 38, FILM = 2.5
 // snowballs
 const MIN_R = 6, MAX_R = 22, MAX_BALLS = 15
 // physics (px and seconds)
-const GRAVITY = 1500, DT = 1 / 120, SMASH = 600, MAX_THROW = 1100, WAVE = 2.2
+const GRAVITY = 1500, DT = 1 / 120, SMASH = 750, MAX_THROW = 1100, WAVE = 2.2
+// speeds that bring a stack down: thrown sideways, dropped on it, or swiped with a held ball
+const SIDE_HIT = 220, DROP_HIT = 430, SWIPE = 350
 
 type Ball = {
   x: number; y: number; vx: number; vy: number; r: number
   on: Ball | null; lean: number; spin: number; seed: number; squash: number
   age: number; yaw: number; pitch: number
+  px: number; py: number // position one tick ago, for smooth drawing
+  fuse: number; hx: number; hy: number // seconds until it breaks (-1 = intact) and the blow that did it
   wave: number; nextWave: number; side: number
 }
-type Bit = { x: number; y: number; vx: number; vy: number; r: number; give: number }
+type Kind = 'lump' | 'dust' | 'coal' | 'carrot' | 'arm' | 'scarf'
+type Bit = { kind: Kind; px: number; py: number; x: number; y: number; vx: number; vy: number; r: number; give: number; life: number; angle: number; turn: number; seed: number; hopped: boolean }
 type Scene = { width: number; snow: number[]; balls: Ball[] }
 
 // keeps your snowman alive when the composer moves from the welcome screen into the chat
@@ -83,8 +88,12 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       }
     }
     // steep piles slide down until they look like soft mounds
+    // sweep direction alternates, otherwise piles slowly creep to one side
+    let flip = false
     const relax = () => {
-      for (let i = 0; i < snow.length - 1; i++) {
+      flip = !flip
+      for (let n = 0; n < snow.length - 1; n++) {
+        const i = flip ? n : snow.length - 2 - n
         const d = snow[i] - snow[i + 1]
         if (Math.abs(d) <= 2.6) continue
         const slide = (Math.abs(d) - 2.6) * 0.25 * Math.sign(d)
@@ -95,6 +104,16 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
 
     /* ───────────── balls and stacks ───────────── */
 
+    // height of a ball's centre resting here: the whole underside touches, not just the middle
+    const floorAt = (x: number, r: number) => {
+      let y = surface(x) - r * 0.86
+      for (let k = -3; k <= 3; k++) {
+        const dx = (r * k) / 4, at = x + dx
+        if (at >= 0 && at <= width) y = Math.min(y, surface(at) - Math.sqrt(r * r - dx * dx) * 0.86)
+      }
+      return y
+    }
+
     const above = (b: Ball) => balls.find((t) => t.on === b)
     const foot = (b: Ball): Ball => (b.on ? foot(b.on) : b)
     const head = (b: Ball): Ball => { const t = above(b); return t ? head(t) : b }
@@ -102,7 +121,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
     const weight = (b: Ball) => { let m = 0; for (let t: Ball | undefined = b; t; t = above(t)) m += t.r * t.r; return m }
 
     const makeBall = (x: number, y: number): Ball => ({
-      x, y, vx: 0, vy: 0, r: MIN_R, on: null, lean: 0, spin: 0, seed: Math.random() * 9, squash: 0,
+      x, y, px: x, py: y, fuse: -1, hx: 0, hy: 0, vx: 0, vy: 0, r: MIN_R, on: null, lean: 0, spin: 0, seed: Math.random() * 9, squash: 0,
       age: 0, yaw: 0, pitch: 0, wave: -1, nextWave: 0, side: 1,
     })
 
@@ -120,41 +139,79 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       balls = balls.filter((t) => t !== b)
     }
 
-    // the ball bursts and its chunks pile back up where they land
-    const shatter = (b: Ball) => {
-      remove(b)
-      const count = Math.round(8 + b.r * 0.5)
-      const give = (b.r * b.r * 1.2) / (count * 3.5)
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2, d = Math.random() * b.r
-        bits.push({
-          x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d * 0.6,
-          vx: Math.cos(a) * (30 + Math.random() * 110) + b.vx * 0.25, vy: -60 - Math.random() * 160,
-          r: Math.max(1.2, b.r * (0.08 + Math.random() * 0.16)), give,
-        })
-      }
+    const quiet = () => calm.matches || mode() === 'reduced'
+    const spawn = (kind: Kind, x: number, y: number, r: number, vx: number, vy: number, more: Partial<Bit> = {}) => {
+      bits.push({ kind, x, y, px: x, py: y, r, vx, vy, give: 0, life: 99, angle: 0, turn: (Math.random() - 0.5) * 9, seed: Math.random() * 9, hopped: false, ...more })
+    }
+    // little clouds of powder; capped so a big pile-up stays cheap
+    const puff = (x: number, y: number, n: number, speed: number) => {
+      if (quiet() || bits.length > 260) return
+      for (let i = 0; i < n; i++) spawn('dust', x, y, 0.6 + Math.random() * 1.1, (Math.random() - 0.5) * speed * 2, -Math.random() * speed, { life: 0.3 + Math.random() * 0.4 })
     }
 
-    // put `b` on top of `o`; a ball much bigger than its support bursts instead
+    // packed snow breaks into lumps plus powder, carried along by the blow
+    const shatter = (b: Ball) => {
+      remove(b)
+      const lumps = Array.from({ length: Math.round(4 + b.r * 0.4) }, () => b.r * (0.16 + Math.random() * 0.3))
+      const area = lumps.reduce((sum, r) => sum + r * r, 0)
+      const fleck = (kind: Kind, r: number, give: number, life: number) => {
+        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * b.r * 0.8
+        const cos = Math.cos(a), sin = Math.sin(a)
+        spawn(kind, b.x + cos * d, b.y + sin * d, r,
+          b.vx * 0.3 + b.hx * 0.4 * (0.3 + Math.random()) + cos * (15 + Math.random() * 55),
+          b.vy * 0.15 + b.hy * 0.15 + sin * 35 - Math.random() * 70, { give, life, angle: a })
+      }
+      for (const r of lumps) fleck('lump', r, (b.r * b.r * 1.2 * r * r) / (area * 3.5), 99)
+      if (!quiet() && bits.length < 260) for (let i = 0; i < b.r * 1.4; i++) fleck('dust', 0.6 + Math.random() * 1.2, 0, 0.35 + Math.random() * 0.45)
+    }
+
+    const stacked = (b: Ball) => !!b.on || !!above(b)
+    const burst = (b: Ball, hx: number, hy: number, delay = 0) => {
+      if (b.fuse >= 0) return
+      b.fuse = delay
+      b.hx = clamp(hx, -450, 450)
+      b.hy = clamp(hy, -450, 450)
+    }
+    const undress = (stack: Ball[], hx: number) => {
+      const top = stack[stack.length - 1], neck = stack[stack.length - 2]
+      const life = { life: 2.2 }
+      if (top.age > 0.5) {
+        for (const s of [-1, 1]) spawn('coal', top.x + s * top.r * 0.35, top.y - top.r * 0.2, top.r * 0.11, s * 40 + hx * 0.3, -90, life)
+        spawn('carrot', top.x, top.y + top.r * 0.1, top.r, hx * 0.35, -110, life)
+      }
+      if (top.age > 0.8) for (const s of [-1, 1]) spawn('arm', neck.x + s * neck.r * 1.3, neck.y, neck.r, s * 60 + hx * 0.25, -70, { life: 2.2, angle: s > 0 ? -0.42 : Math.PI + 0.42 })
+      if (stack.length > 2 && top.age > 0.7) spawn('scarf', top.x, top.y + top.r * 0.8, top.r, hx * 0.2, -50, life)
+    }
+    // the whole tower gives way, starting at the ball that was hit and spreading outwards
+    const collapse = (hit: Ball, hx: number, hy: number) => {
+      const stack: Ball[] = []
+      for (let t: Ball | undefined = foot(hit); t; t = above(t)) stack.push(t)
+      const at = stack.indexOf(hit)
+      if (stack.length > 1 && !quiet()) undress(stack, clamp(hx, -450, 450))
+      stack.forEach((t, i) => burst(t, hx, hy, Math.abs(i - at) * 0.07))
+      for (const t of stack) { t.on = null; t.wave = -1; t.vx += t.hx * 0.2 }
+    }
+
+    // put `b` on top of `o`. Three is the limit: a fourth brings everything down
     const land = (b: Ball, o: Ball) => {
-      if (b.r > o.r * 1.12 + 1) { shatter(b); return true }
-      if (level(o) >= 2) return false
+      if (level(o) >= 2) { collapse(o, 0, 120); burst(b, 0, 120); return }
+      if (b.r > o.r * 1.12 + 1) return burst(b, 0, 0)
       b.on = o
       b.lean = clamp(b.x - o.x, -o.r * 0.16, o.r * 0.16)
       b.age = 0
       b.nextWave = 0.9
       b.wave = o.wave = -1
       o.squash = 0.12
-      return true
+      puff(o.x, o.y - o.r * 0.85, 6, 60)
     }
 
     // loose snow under a rolling ball becomes part of the ball
-    const gather = (b: Ball) => {
+    const gather = (b: Ball, share = 0.6) => {
       const reach = b.r * 0.8
       const end = Math.min(snow.length - 1, (b.x + reach) / STEP)
       for (let i = Math.max(0, Math.ceil((b.x - reach) / STEP)); i <= end; i++) {
         if (b.r >= MAX_R) return
-        const take = Math.max(0, snow[i] - FILM) * 0.6
+        const take = Math.max(0, snow[i] - FILM) * share
         snow[i] -= take
         b.r = Math.min(MAX_R, Math.sqrt(b.r * b.r + (take * STEP) / 5.5))
       }
@@ -174,15 +231,18 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       b.y += b.vy * DT
       b.spin += (b.vx * DT) / b.r
       if (b.x < 0 || b.x > width) return
-      const floor = surface(b.x) - b.r * 0.86
+      const floor = floorAt(b.x, b.r)
       if (b.y < floor) return
-      const slope = (surface(b.x + 4) - surface(b.x - 4)) / 8
+      const slope = (floorAt(b.x + 3, b.r) - floorAt(b.x - 3, b.r)) / 6
       const len = Math.hypot(slope, 1), nx = slope / len, ny = -1 / len
       let into = b.vx * nx + b.vy * ny
       let along = (b.vx + b.vy * slope) / len
       if (into < 0) {
         if (-into > SMASH && b.r > 8) return shatter(b)
-        if (-into > 130) b.squash = Math.min(0.2, -into / 2400)
+        if (-into > 130) {
+          b.squash = Math.min(0.2, -into / 2400)
+          puff(b.x, b.y + b.r * 0.8, Math.min(10, Math.floor(-into / 60)), 70)
+        }
         into = -into > 130 ? -into * 0.2 : 0
       }
       // snow is grippy: balls coast a little, then stay put instead of creeping down gentle bumps
@@ -190,6 +250,9 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       b.vx = into * nx + along / len
       b.vy = into * ny + (along * slope) / len
       b.y = floor
+      if (Math.abs(b.vx) > 140 && Math.random() < 0.1) puff(b.x - Math.sign(b.vx) * b.r * 0.7, floor + b.r * 0.7, 1, 50)
+      // a ball rolling on its own collects snow too, in proportion to distance covered
+      if (Math.abs(b.vx) > 20) gather(b, Math.min(0.6, (Math.abs(b.vx) * DT) / (b.r * 0.4)))
     }
 
     // a stacked ball is held on its support by a damped spring, so it wobbles as it settles
@@ -206,23 +269,37 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       for (let i = 0; i < balls.length; i++) {
         for (let j = i + 1; j < balls.length; j++) {
           const a = balls[i], c = balls[j]
-          if (a === held || c === held) continue
+          if (a === held || c === held || a.fuse >= 0 || c.fuse >= 0) continue
           const gap = (a.r + c.r) * 0.95
           const dx = c.x - a.x, dy = c.y - a.y, d2 = dx * dx + dy * dy
           if (d2 >= gap * gap) continue
           const fa = foot(a), fc = foot(c)
           if (fa === fc) continue
 
+          const d = Math.sqrt(d2) || 1
+          const nx = d2 ? dx / d : 1, ny = dy / d
+          const rvx = c.vx - a.vx, rvy = c.vy - a.vy
+          if (rvx * nx + rvy * ny < 0) {
+            const ta = stacked(a), tc = stacked(c), speed = Math.hypot(rvx, rvy)
+            if ((ta || tc) && (Math.abs(rvx) > SIDE_HIT || Math.abs(rvy) > DROP_HIT)) {
+              const av = [a.vx, a.vy], cv = [c.vx, c.vy]
+              if (ta) collapse(a, cv[0], cv[1])
+              else if (speed > DROP_HIT) burst(a, av[0], av[1])
+              if (tc) collapse(c, av[0], av[1])
+              else if (speed > DROP_HIT) burst(c, cv[0], cv[1])
+              continue
+            }
+            if (speed > SMASH) { burst(a, c.vx, c.vy); burst(c, a.vx, a.vy); continue }
+          }
+
           const up = a.y < c.y ? a : c, low = up === a ? c : a
           if (!up.on && !above(up) && !above(low) && up.vy - low.vy > -5
             && low.y - up.y > gap * 0.5 && Math.abs(up.x - low.x) < low.r * 0.8) {
-            if (up.vy - low.vy > SMASH) return shatter(up)
-            if (land(up, low)) return
+            land(up, low)
+            continue
           }
 
           // otherwise they bump and roll apart, heavier stacks moving less
-          const d = Math.sqrt(d2) || 1
-          const nx = d2 ? dx / d : 1, ny = dy / d
           const ia = 1 / weight(fa), ic = 1 / weight(fc)
           const closing = (fc.vx - fa.vx) * nx + (fc.vy - fa.vy) * ny
           if (closing < 0) {
@@ -247,7 +324,10 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       // bottom balls first, so a stack follows its support in the same tick
       for (const b of [...balls].sort((a, c) => level(a) - level(c))) {
         if (!balls.includes(b)) continue
+        if (b.fuse >= 0 && (b.fuse -= DT) < 0) { shatter(b); continue }
         b.squash *= 1 - 9 * DT
+        b.px = b.x
+        b.py = b.y
         if (b === held) continue
         if (b.on) perch(b, b.on)
         else roll(b)
@@ -268,20 +348,59 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       }
 
       for (const p of bits) {
-        p.vy += 900 * DT
+        const dust = p.kind === 'dust'
+        p.px = p.x
+        p.py = p.y
+        p.vy += (dust ? 420 : 1100) * DT
+        if (dust) { p.vx *= 1 - 2.5 * DT; p.vy *= 1 - 2.5 * DT }
+        if (p.kind !== 'lump') p.life -= DT
         p.x += p.vx * DT
         p.y += p.vy * DT
+        p.angle += p.turn * DT
       }
       bits = bits.filter((p) => {
-        const landed = p.vy > 0 && p.x >= 0 && p.x <= width && p.y >= surface(p.x)
-        if (landed) mound(p.x / STEP, 2, p.give)
-        return !landed && p.y < TOP + BELOW
+        if (p.life <= 0 || p.y >= TOP + BELOW) return false
+        if (p.vy <= 0 || p.x < 0 || p.x > width) return true
+        const ground = surface(p.x)
+        if (p.kind !== 'lump' && p.kind !== 'dust') {
+          // eyes, twigs and scarf come to rest on the snow, then fade
+          if (p.y >= ground - 2) { p.y = ground - 2; p.vx = p.vy = p.turn = 0 }
+          return true
+        }
+        if (p.y + p.r * 0.5 < ground) return true
+        if (p.kind === 'dust') return false
+        // big lumps hop once before settling into the heap
+        if (!p.hopped && p.vy > 170 && p.r > 2.8) {
+          p.hopped = true
+          p.y = ground - p.r * 0.5 - 0.1
+          p.vy *= -0.2
+          p.vx *= 0.6
+          return true
+        }
+        // a tall heap sheds new snow down its sides instead of flattening at the limit
+        let at = p.x / STEP
+        for (let n = 0; n < 6 && column(Math.round(at)) > MAX_SNOW * 0.7; n++) at += p.vx < 0 ? -4 : 4
+        mound(at, 3.5, (p.give * 2) / 3.5)
+        return false
       })
     }
 
     /* ───────────── drawing ───────────── */
 
     let white = '', shade = '', edge = '', twig = ''
+    let night: boolean | null = null, snowFill: CanvasGradient | null = null
+    const theme = () => {
+      const dark = document.documentElement.classList.contains('dark')
+      if (dark === night) return
+      night = dark
+      white = dark ? '#e9edf3' : '#ffffff'
+      shade = dark ? '#cfd6e4' : '#dde6f6'
+      edge = dark ? '' : 'rgba(60,100,170,.3)'
+      twig = dark ? '#8a6a55' : '#4f3d34'
+      snowFill = ctx.createLinearGradient(0, TOP - 16, 0, TOP + 5)
+      snowFill.addColorStop(0, white)
+      snowFill.addColorStop(1, shade)
+    }
 
     const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
       ctx.fillStyle = color
@@ -298,28 +417,62 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
     }
 
     const drawSnow = () => {
-      const crest = () => {
-        ctx.moveTo(0, TOP + corner(0))
-        for (let i = 0; i < snow.length - 1; i++) {
-          const x = i * STEP, next = x + STEP
-          ctx.quadraticCurveTo(x, surface(x), (x + next) / 2, (surface(x) + surface(next)) / 2)
-        }
-        ctx.lineTo(width, TOP + corner(width))
-      }
-      const fill = ctx.createLinearGradient(0, TOP - 16, 0, TOP + 5)
-      fill.addColorStop(0, white)
-      fill.addColorStop(1, shade)
-      ctx.fillStyle = fill
-      ctx.beginPath()
-      crest()
-      for (let x = width; x >= 0; x -= STEP) ctx.lineTo(x, TOP + corner(x) + 3)
-      ctx.fill()
+      const ys = snow.map((_, i) => surface(i * STEP))
+      const crest = new Path2D()
+      crest.moveTo(0, TOP + corner(0))
+      for (let i = 0; i < ys.length - 1; i++) crest.quadraticCurveTo(i * STEP, ys[i], (i + 0.5) * STEP, (ys[i] + ys[i + 1]) / 2)
+      crest.lineTo(width, TOP + corner(width))
+      const body = new Path2D(crest)
+      for (let x = width; x >= 0; x -= STEP) body.lineTo(x, TOP + corner(x) + 3)
+      ctx.fillStyle = snowFill!
+      ctx.fill(body)
       if (!edge) return
       ctx.strokeStyle = edge
       ctx.lineWidth = 1
-      ctx.beginPath()
-      crest()
-      ctx.stroke()
+      ctx.stroke(crest)
+    }
+
+    const drawBit = (p: Bit) => {
+      const { kind, x, y, r } = p
+      ctx.globalAlpha = kind === 'lump' ? 1 : clamp(p.life * 2.5, 0, 1)
+      if (kind === 'dust') oval(x, y, r, r, white)
+      else if (kind === 'coal') oval(x, y, r, r, '#30343c')
+      else if (kind === 'lump') {
+        ctx.fillStyle = p.seed > 6 ? shade : white
+        ctx.beginPath()
+        for (let i = 0; i < 7; i++) {
+          const a = p.angle + (i / 7) * Math.PI * 2, d = r * (1 + 0.28 * Math.sin(i * 2.7 + p.seed))
+          ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+        }
+        ctx.closePath()
+        ctx.fill()
+        if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.stroke() }
+      } else {
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(p.angle)
+        if (kind === 'carrot') {
+          ctx.fillStyle = '#e8804d'
+          ctx.beginPath()
+          ctx.moveTo(0, -r * 0.16)
+          ctx.lineTo(r * 0.8, 0)
+          ctx.lineTo(0, r * 0.16)
+          ctx.fill()
+        } else if (kind === 'scarf') {
+          ctx.fillStyle = '#c55f49'
+          ctx.fillRect(r * 0.2, 0, r * 0.36, r * 0.9)
+          ctx.fillStyle = '#dc7459'
+          ctx.fillRect(-r * 0.7, -r * 0.17, r * 1.4, r * 0.34)
+        } else {
+          const w = Math.max(1.8, r * 0.13)
+          ctx.strokeStyle = twig
+          line(-r * 0.48, 0, r * 0.48, 0, w)
+          line(r * 0.17, 0, r * 0.4, -r * 0.3, w * 0.65)
+          line(r * 0.23, 0, r * 0.5, r * 0.22, w * 0.65)
+        }
+        ctx.restore()
+      }
+      ctx.globalAlpha = 1
     }
 
     const drawBall = (b: Ball) => {
@@ -416,16 +569,11 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
 
     const draw = () => {
       if (!width) return
-      const dark = document.documentElement.classList.contains('dark')
-      white = dark ? '#e9edf3' : '#ffffff'
-      shade = dark ? '#cfd6e4' : '#dde6f6'
-      edge = dark ? '' : 'rgba(60,100,170,.3)'
-      twig = dark ? '#8a6a55' : '#4f3d34'
+      theme()
 
       ctx.clearRect(-PAD, 0, width + PAD * 2, TOP + BELOW)
       ctx.lineCap = 'round'
       drawSnow()
-      for (const p of bits) oval(p.x, p.y, p.r, p.r * 0.85, white)
 
       for (const base of balls) {
         if (base.on) continue
@@ -449,6 +597,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
         }
         drawFace(top)
       }
+      bits.forEach(drawBit)
     }
 
     /* ───────────── pointer ───────────── */
@@ -461,7 +610,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       const r = box.getBoundingClientRect()
       return { x: e.clientX - r.left, y: e.clientY - r.top + TOP }
     }
-    const ballAt = (x: number, y: number) => [...balls].reverse().find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 6)
+    const ballAt = (x: number, y: number) => [...balls].reverse().find((b) => b.fuse < 0 && Math.hypot(b.x - x, b.y - y) < b.r + 6)
     const onSnow = (x: number, y: number) =>
       x >= 0 && x <= width && y > surface(x) - 9 && y < TOP + corner(x) + 4 && depth(x) > FILM + 1.5
     const blocked = (t: EventTarget | null) =>
@@ -487,11 +636,26 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
         const nextX = fromX + ((x - fromX) * i) / hops
         const nextY = fromY + ((y - fromY) * i) / hops
         const inside = nextX >= 0 && nextX <= width
+        const moved = Math.abs(nextX - b.x)
         b.spin += (nextX - b.x) / b.r
         b.x = nextX
         // pushing down keeps the ball rolling along the top of the snow
-        b.y = Math.min(nextY, inside ? surface(nextX) - b.r * 0.6 : TOP + BELOW)
-        if (inside && b.y + b.r >= surface(nextX) - 3) gather(b)
+        b.y = Math.min(nextY, inside ? floorAt(nextX, b.r) : TOP + BELOW)
+        if (inside && b.y + b.r >= surface(nextX) - 3) gather(b, Math.min(0.6, moved / (b.r * 0.4)))
+      }
+    }
+
+    const strike = (h: Ball, fromX: number, fromY: number, now: number) => {
+      const a = trail.find((p) => now - p.t < 70), z = trail[trail.length - 1]
+      if (!a || a === z) return
+      const span = Math.max(16, z.t - a.t) / 1000, vx = (z.x - a.x) / span, vy = (z.y - a.y) / span
+      if (Math.abs(vx) < SWIPE && vy < DROP_HIT) return
+      const dx = h.x - fromX, dy = h.y - fromY
+      for (const t of balls) {
+        if (t === h || t.fuse >= 0 || !stacked(t) || (t.x - fromX) * vx + (t.y - fromY) * vy <= 0) continue
+        // check the whole path, so a fast swipe cannot skip past
+        const k = clamp(((t.x - fromX) * dx + (t.y - fromY) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+        if (Math.hypot(fromX + dx * k - t.x, fromY + dy * k - t.y) < (t.r + h.r) * 0.95) collapse(t, vx, vy)
       }
     }
 
@@ -511,7 +675,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       }
       if (Math.hypot(b.vx, b.vy) > 260) return
       // set down gently over another ball: stack it straight away
-      const o = balls.find((t) => t !== b && !above(t) && Math.abs(t.x - b.x) < t.r * 0.95
+      const o = balls.find((t) => t !== b && !above(t) && t.fuse < 0 && Math.abs(t.x - b.x) < t.r * 0.95
         && b.y < t.y - t.r * 0.3 && t.y - b.y < (t.r + b.r) * 1.3)
       if (o) land(b, o)
     }
@@ -528,20 +692,27 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
         balls.push(b)
         gather(b)
         grab(b)
+        puff(x, surface(x), 5, 80)
       } else return
       e.preventDefault()
     }
 
     const move = (e: PointerEvent) => {
-      if (!activeRef.current || mode() === 'off') return
+      if (!activeRef.current || mode() === 'off' || !e.isPrimary) return
+      if (held && e.pointerType === 'mouse' && !e.buttons) return up(e)
       const { x, y } = local(e)
       pointer = { x, y }
       stirred = performance.now()
       trail.push({ x, y, t: e.timeStamp })
       if (trail.length > 30) trail.shift()
       // a small wiggle is still a tap; only a real drag picks the ball up
+      if (press && (press.ball.fuse >= 0 || !balls.includes(press.ball))) press = null
       if (press && Math.hypot(x - press.x, y - press.y) > 4) grab(press.ball)
-      if (held) return drag(held, x, y)
+      if (held) {
+        const fromX = held.x, fromY = held.y
+        drag(held, x, y)
+        return strike(held, fromX, fromY, e.timeStamp)
+      }
 
       const free = !blocked(e.target)
       const hit = free ? ballAt(x, y) : undefined
@@ -552,6 +723,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
     }
 
     const up = (e: PointerEvent) => {
+      if (!e.isPrimary) return
       if (press) {
         const top = head(press.ball)
         press = null
@@ -563,13 +735,13 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       }
       release(e.timeStamp, true)
     }
-    const cancel = (e: PointerEvent) => { press = null; release(e.timeStamp, false) }
+    const cancel = (e: PointerEvent) => { if (!e.isPrimary) return; press = null; release(e.timeStamp, false) }
     const touch = (e: TouchEvent) => { if (held || press) e.preventDefault() }
 
     /* ───────────── loop, sizing, lifecycle ───────────── */
 
     const busy = (now: number) => held || bits.length || now - stirred < 600
-      || balls.some((b) => Math.abs(b.vx) + Math.abs(b.vy) > 3 || b.wave >= 0 || b.squash > 0.005 || (b.on && b.age < 1.3))
+      || balls.some((b) => Math.abs(b.vx) + Math.abs(b.vy) > 3 || b.wave >= 0 || b.fuse >= 0 || b.squash > 0.005 || (b.on && b.age < 1.3))
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -581,7 +753,16 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
       // nothing moving? redraw at a lazy 20 fps to save battery
       if (!busy(now) && now - drawn < 50) return
       drawn = now
+      // blend the last two ticks so 90/144 Hz screens don't judder
+      const moving = [...balls.filter((b) => b !== held), ...bits]
+      const real = moving.map((m) => [m, m.x, m.y] as const)
+      const t = lag / DT
+      for (const m of moving) {
+        m.x = m.px + (m.x - m.px) * t
+        m.y = m.py + (m.y - m.py) * t
+      }
       draw()
+      for (const [m, x, y] of real) { m.x = x; m.y = y }
     }
 
     sync.current = () => {
@@ -617,7 +798,7 @@ export function SnowPile({ children, active = true }: { children: React.ReactNod
         snow = Array.from({ length: count }, (_, i) =>
           from.snow[Math.round((i / (count - 1 || 1)) * (from.snow.length - 1))] ?? REST)
         balls = from.balls
-        for (const b of balls) b.x *= scale
+        for (const b of balls) { b.x *= scale; b.px = b.x; b.py = b.y }
       } else {
         snow = Array(count).fill(REST - 1.5)
         for (let i = 0; i < w / 30; i++) mound(Math.random() * count, 3 + Math.random() * 8, 0.8 + Math.random() * 2.4)
