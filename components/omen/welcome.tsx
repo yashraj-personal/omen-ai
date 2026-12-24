@@ -1,9 +1,10 @@
 'use client'
 
-import { BookOpen, Code2, Heart, Lightbulb, MessageCircle, RefreshCw } from 'lucide-react'
+import { BookOpen, Code2, Heart, Lightbulb, MessageCircle, RefreshCw, Snowflake } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { OmenCoder, OmenMascot } from './mascot'
+import { SnowPile, Snowfall } from './snow'
 
 const SUGGESTIONS = [
   { icon: Heart, title: "Let's talk", subtitle: 'I’m here for whatever’s on your mind', prompt: 'Yaar, let’s talk. I have something on my mind.' },
@@ -16,32 +17,25 @@ const SUGGESTIONS = [
   { icon: Heart, title: 'I have something to ask', subtitle: 'Start wherever feels right', prompt: 'I have something to ask you.' },
 ]
 
-function greeting() {
-  const h = new Date().getHours()
-  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
-
 export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void }) {
   const [suggestionOffset, setSuggestionOffset] = useState(0)
   const visibleSuggestions = Array.from({ length: 4 }, (_, index) => SUGGESTIONS[(suggestionOffset + index) % SUGGESTIONS.length])
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 py-8 sm:py-12">
+      <Snowfall />
       <div className="mb-4">
         {coding ? <OmenCoder size={112} /> : <OmenMascot size={112} priority />}
       </div>
       <motion.div data-omen-motion initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.5 }} className="text-center">
-        <p className="mb-2 text-xs font-medium tracking-[0.18em] text-primary uppercase">A little space for you</p>
-        <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
-          {greeting()}{name ? `, ${name}` : ''}
+        <h1 className="flex items-center justify-center gap-2.5 text-balance font-serif text-3xl tracking-tight sm:text-4xl">
+          <Snowflake className="size-7 shrink-0 text-primary" aria-hidden="true" />
+          Snow day{name ? `, ${name}` : ''}?
         </h1>
-        <p className="mx-auto mt-2 max-w-md text-pretty text-sm text-muted-foreground">
-          Good to see you. What’s on your mind? Talk naturally in English, हिंदी or Hinglish — I’m listening.
-        </p>
       </motion.div>
 
-      <motion.div data-omen-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.5 }} className="mt-8 w-full">
-        {children}
+      <motion.div data-omen-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.5 }} className="mt-10 w-full">
+        <SnowPile>{children}</SnowPile>
       </motion.div>
 
       {conversations.length > 0 && <section className="mt-7 w-full" aria-label="Recent conversations"><div className="mb-2 flex items-center justify-between"><h2 className="text-xs font-medium tracking-wide text-muted-foreground">PICK UP WHERE YOU LEFT OFF</h2><MessageCircle className="size-3.5 text-muted-foreground" aria-hidden="true" /></div><ul className="flex flex-col divide-y divide-border/50">{conversations.slice(0, 3).map((conversation) => <li key={conversation.id}><button type="button" onClick={() => onSelectConversation(conversation.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left text-sm transition-colors hover:bg-accent/50"><span className="truncate">{conversation.title}</span><span className="shrink-0 text-xs text-muted-foreground">{new Date(conversation.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></button></li>)}</ul></section>}
