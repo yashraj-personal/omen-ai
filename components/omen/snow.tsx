@@ -2,371 +2,682 @@
 
 import { useEffect, useRef } from 'react'
 
-const TOP = 240, PAD = 60, STEP = 4, FILM = 2.5, MAX_SNOW = 30, MAX_R = 34, MAX_BALLS = 21
-type Ball = { x: number; y: number; r: number; vx: number; vy: number; on: Ball | null; spin: number; seed: number; age: number; yaw?: number; pitch?: number }
+// canvas room around the composer
+const TOP = 260, PAD = 70, BELOW = 40
+// snow: column width, resting depth, deepest mound, thin film that can't be scraped off
+const STEP = 4, REST = 8, MAX_SNOW = 38, FILM = 2.5
+// snowballs
+const MIN_R = 6, MAX_R = 22, MAX_BALLS = 15
+// physics (px and seconds)
+const GRAVITY = 1500, DT = 1 / 120, SMASH = 600, MAX_THROW = 1100, WAVE = 2.2
 
-/** Wrap the composer: snow settles on its top edge; drag through it to roll snowballs and build snowmen. */
-export function SnowPile({ children }: { children: React.ReactNode }) {
+type Ball = {
+  x: number; y: number; vx: number; vy: number; r: number
+  on: Ball | null; lean: number; spin: number; seed: number; squash: number
+  age: number; yaw: number; pitch: number
+  wave: number; nextWave: number; side: number
+}
+type Bit = { x: number; y: number; vx: number; vy: number; r: number; give: number }
+type Scene = { width: number; snow: number[]; balls: Ball[] }
+
+// keeps your snowman alive when the composer moves from the welcome screen into the chat
+let saved: Scene | null = null
+
+const CSS = `
+@keyframes omen-fall{0%{transform:translate3d(0,-12px,0)}25%{transform:translate3d(14px,26vh,0)}50%{transform:translate3d(-6px,53vh,0)}75%{transform:translate3d(16px,80vh,0)}100%{transform:translate3d(2px,108vh,0)}}
+html[data-omen-animations='off'] .omen-snow,html[data-omen-animations='reduced'] .omen-flakes{display:none}
+`
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+const ease = (v: number) => { const t = clamp(v, 0, 1); return t * t * (3 - 2 * t) }
+
+/**
+ * Wrap the composer: snow settles on its top edge. Drag through it to roll snowballs,
+ * stack them into a snowman, tap the snowman to make it wave.
+ * Set `active={false}` (while a reply is streaming) to fade it out and pause it.
+ */
+export function SnowPile({ children, active = true }: { children: React.ReactNode; active?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const activeRef = useRef(active)
+  const sync = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    activeRef.current = active
+    sync.current()
+  }, [active])
 
   useEffect(() => {
     const box = wrap.current!, el = canvas.current!, ctx = el.getContext('2d')!
-    const root = box.parentElement?.parentElement ?? box
-    let width = 0, radius = 24, snow: number[] = [], balls: Ball[] = [], held: Ball | null = null
-    let raf = 0, last = performance.now(), look: { x: number; y: number } | null = null
+    const area: HTMLElement = box.closest('main') ?? document.body
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const mode = () => document.documentElement.dataset.omenAnimations
 
-    let bits: { x: number; y: number; vx: number; vy: number; r: number; give: number }[] = []
+    let width = 0, radius = 24, ratio = 0
+    let snow: number[] = [], balls: Ball[] = [], bits: Bit[] = []
+    let raf = 0, last = 0, lag = 0, clock = 0, ticks = 0, drawn = 0, stirred = 0
+    let pointer: { x: number; y: number } | null = null
+    let press: { ball: Ball; x: number; y: number } | null = null
+    let held: Ball | null = null
+    let hovered: Ball | null = null
+    let trail: { x: number; y: number; t: number }[] = []
+    let cursor = ''
+
+    /* ───────────── snow surface ───────────── */
 
     const corner = (x: number) => {
-      const d = radius - Math.max(0, Math.min(x, width - x))
+      const d = radius - clamp(x, 0, width - x)
       return d > 0 ? radius - Math.sqrt(Math.max(0, radius * radius - d * d)) : 0
     }
-    const at = (i: number) => snow[Math.max(0, Math.min(snow.length - 1, i))] ?? 0
-    const depth = (x: number) => { const i = Math.round(x / STEP); return (at(i - 1) + 2 * at(i) + at(i + 1)) / 4 }
+    const column = (i: number) => snow[clamp(i, 0, snow.length - 1)] ?? 0
+    const depth = (x: number) => {
+      const i = Math.floor(x / STEP), t = x / STEP - i
+      return column(i) * (1 - t) + column(i + 1) * t
+    }
     const surface = (x: number) => TOP + corner(x) - depth(x)
-    const mound = (at: number, spread: number, amount: number) => {
-      for (let i = 0; i < snow.length; i++) snow[i] = Math.min(MAX_SNOW, snow[i] + amount * Math.exp(-(((i - at) / spread) ** 2)))
+
+    const mound = (at: number, spread: number, amount: number, cap = MAX_SNOW) => {
+      const end = Math.min(snow.length - 1, Math.ceil(at + spread * 3))
+      for (let i = Math.max(0, Math.floor(at - spread * 3)); i <= end; i++) {
+        if (snow[i] < cap) snow[i] = Math.min(cap, snow[i] + amount * Math.exp(-(((i - at) / spread) ** 2)))
+      }
+    }
+    // steep piles slide down until they look like soft mounds
+    const relax = () => {
+      for (let i = 0; i < snow.length - 1; i++) {
+        const d = snow[i] - snow[i + 1]
+        if (Math.abs(d) <= 2.6) continue
+        const slide = (Math.abs(d) - 2.6) * 0.25 * Math.sign(d)
+        snow[i] -= slide
+        snow[i + 1] += slide
+      }
     }
 
-    const resize = () => {
-      const w = box.offsetWidth, dpr = window.devicePixelRatio || 1
-      radius = parseFloat(getComputedStyle(box.firstElementChild!).borderTopLeftRadius) || 24
-      el.width = (w + PAD * 2) * dpr
-      el.height = (TOP + 40) * dpr
-      el.style.width = `${w + PAD * 2}px`
-      el.style.height = `${TOP + 40}px`
-      ctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, 0)
-      if (Math.abs(w - width) < 1) return
-      width = w
-      snow = Array(Math.floor(w / STEP) + 1).fill(6)
-      for (let i = 0; i < w / 20; i++) mound(Math.random() * snow.length, 2 + Math.random() * 7, 1.5 + Math.random() * 4)
-    }
-    const observer = new ResizeObserver(resize)
-    observer.observe(box)
-    resize()
+    /* ───────────── balls and stacks ───────────── */
 
     const above = (b: Ball) => balls.find((t) => t.on === b)
     const foot = (b: Ball): Ball => (b.on ? foot(b.on) : b)
+    const head = (b: Ball): Ball => { const t = above(b); return t ? head(t) : b }
     const level = (b: Ball): number => (b.on ? 1 + level(b.on) : 0)
+    const weight = (b: Ball) => { let m = 0; for (let t: Ball | undefined = b; t; t = above(t)) m += t.r * t.r; return m }
 
-    const point = (e: PointerEvent) => {
-      const r = box.getBoundingClientRect()
-      return { x: e.clientX - r.left, y: e.clientY - r.top + TOP }
+    const makeBall = (x: number, y: number): Ball => ({
+      x, y, vx: 0, vy: 0, r: MIN_R, on: null, lean: 0, spin: 0, seed: Math.random() * 9, squash: 0,
+      age: 0, yaw: 0, pitch: 0, wave: -1, nextWave: 0, side: 1,
+    })
+
+    const topple = (b: Ball) => {
+      for (let t = above(b); t; ) {
+        const next = above(t)
+        t.on = null
+        t.wave = -1
+        t.vx += (Math.random() - 0.5) * 70
+        t = next
+      }
     }
-    const ballAt = (x: number, y: number) => [...balls].reverse().find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 6)
-    const onSnow = (x: number, y: number) => x >= 0 && x <= width && y > surface(x) - 8 && y < TOP + corner(x) + 3 && depth(x) > FILM + 2
-    const blocked = (t: EventTarget | null) => !(t instanceof Element) || !root.contains(t) || !!t.closest('button,a,input,textarea')
+    const remove = (b: Ball) => {
+      topple(b)
+      balls = balls.filter((t) => t !== b)
+    }
 
-    // moves loose snow under the ball into the ball
+    // the ball bursts and its chunks pile back up where they land
+    const shatter = (b: Ball) => {
+      remove(b)
+      const count = Math.round(8 + b.r * 0.5)
+      const give = (b.r * b.r * 1.2) / (count * 3.5)
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, d = Math.random() * b.r
+        bits.push({
+          x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d * 0.6,
+          vx: Math.cos(a) * (30 + Math.random() * 110) + b.vx * 0.25, vy: -60 - Math.random() * 160,
+          r: Math.max(1.2, b.r * (0.08 + Math.random() * 0.16)), give,
+        })
+      }
+    }
+
+    // put `b` on top of `o`; a ball much bigger than its support bursts instead
+    const land = (b: Ball, o: Ball) => {
+      if (b.r > o.r * 1.12 + 1) { shatter(b); return true }
+      if (level(o) >= 2) return false
+      b.on = o
+      b.lean = clamp(b.x - o.x, -o.r * 0.16, o.r * 0.16)
+      b.age = 0
+      b.nextWave = 0.9
+      b.wave = o.wave = -1
+      o.squash = 0.12
+      return true
+    }
+
+    // loose snow under a rolling ball becomes part of the ball
     const gather = (b: Ball) => {
       const reach = b.r * 0.8
-      for (let i = Math.max(0, Math.ceil((b.x - reach) / STEP)); i <= Math.min(snow.length - 1, (b.x + reach) / STEP); i++) {
+      const end = Math.min(snow.length - 1, (b.x + reach) / STEP)
+      for (let i = Math.max(0, Math.ceil((b.x - reach) / STEP)); i <= end; i++) {
         if (b.r >= MAX_R) return
-        const take = Math.max(0, snow[i] - FILM) * 0.7
+        const take = Math.max(0, snow[i] - FILM) * 0.6
         snow[i] -= take
-        b.r = Math.min(MAX_R, Math.sqrt(b.r ** 2 + (take * STEP) / 2.4))
+        b.r = Math.min(MAX_R, Math.sqrt(b.r * b.r + (take * STEP) / 5.5))
       }
     }
 
-    // a ball too big for the one below bursts, and its chunks go back into the snow
-    const shatter = (b: Ball) => {
-      balls = balls.filter((t) => t !== b)
-      for (let i = 0; i < 18; i++) {
-        const a = Math.random() * Math.PI * 2, d = Math.random() * b.r
-        bits.push({ x: b.x + Math.cos(a) * d, y: b.y + Math.sin(a) * d, vx: Math.cos(a) * (40 + Math.random() * 130),
-          vy: Math.sin(a) * 110 - 90, r: b.r * (0.1 + Math.random() * 0.2), give: (b.r * b.r * 0.6) / 63 })
+    const startWave = (top: Ball) => {
+      if (top.wave >= 0) return
+      top.side = pointer && pointer.x < top.x ? -1 : 1
+      top.wave = 0
+    }
+
+    /* ───────────── physics ───────────── */
+
+    const roll = (b: Ball) => {
+      b.vy += GRAVITY * DT
+      b.x += b.vx * DT
+      b.y += b.vy * DT
+      b.spin += (b.vx * DT) / b.r
+      if (b.x < 0 || b.x > width) return
+      const floor = surface(b.x) - b.r * 0.86
+      if (b.y < floor) return
+      const slope = (surface(b.x + 4) - surface(b.x - 4)) / 8
+      const len = Math.hypot(slope, 1), nx = slope / len, ny = -1 / len
+      let into = b.vx * nx + b.vy * ny
+      let along = (b.vx + b.vy * slope) / len
+      if (into < 0) {
+        if (-into > SMASH && b.r > 8) return shatter(b)
+        if (-into > 130) b.squash = Math.min(0.2, -into / 2400)
+        into = -into > 130 ? -into * 0.2 : 0
+      }
+      // snow is grippy: balls coast a little, then stay put instead of creeping down gentle bumps
+      along = Math.sign(along) * Math.max(0, Math.abs(along) * Math.exp(-2.2 * DT) - 270 * DT)
+      b.vx = into * nx + along / len
+      b.vy = into * ny + (along * slope) / len
+      b.y = floor
+    }
+
+    // a stacked ball is held on its support by a damped spring, so it wobbles as it settles
+    const perch = (b: Ball, o: Ball) => {
+      if (o === held || !balls.includes(o) || Math.abs(o.x - b.x) > o.r + 6) { b.on = null; return }
+      b.age += DT
+      b.vx += ((o.x + b.lean - b.x) * 500 - (b.vx - o.vx) * 26) * DT
+      b.vy += ((o.y - (o.r + b.r) * 0.8 - b.y) * 500 - (b.vy - o.vy) * 26) * DT
+      b.x += b.vx * DT
+      b.y += b.vy * DT
+    }
+
+    const collide = () => {
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i], c = balls[j]
+          if (a === held || c === held) continue
+          const gap = (a.r + c.r) * 0.95
+          const dx = c.x - a.x, dy = c.y - a.y, d2 = dx * dx + dy * dy
+          if (d2 >= gap * gap) continue
+          const fa = foot(a), fc = foot(c)
+          if (fa === fc) continue
+
+          const up = a.y < c.y ? a : c, low = up === a ? c : a
+          if (!up.on && !above(up) && !above(low) && up.vy - low.vy > -5
+            && low.y - up.y > gap * 0.5 && Math.abs(up.x - low.x) < low.r * 0.8) {
+            if (up.vy - low.vy > SMASH) return shatter(up)
+            if (land(up, low)) return
+          }
+
+          // otherwise they bump and roll apart, heavier stacks moving less
+          const d = Math.sqrt(d2) || 1
+          const nx = d2 ? dx / d : 1, ny = dy / d
+          const ia = 1 / weight(fa), ic = 1 / weight(fc)
+          const closing = (fc.vx - fa.vx) * nx + (fc.vy - fa.vy) * ny
+          if (closing < 0) {
+            const k = (-1.25 * closing) / (ia + ic)
+            fa.vx -= k * ia * nx; fa.vy -= k * ia * ny
+            fc.vx += k * ic * nx; fc.vy += k * ic * ny
+          }
+          const push = ((gap - d) * 0.6) / (ia + ic)
+          fa.x -= push * ia * nx; fa.y -= push * ia * ny
+          fc.x += push * ic * nx; fc.y += push * ic * ny
+        }
       }
     }
 
-    const down = (e: PointerEvent) => {
-      if (e.button !== 0 || blocked(e.target)) return
-      const { x, y } = point(e)
-      look = { x, y }
-      let ball = ballAt(x, y)
-      if (!ball && onSnow(x, y) && balls.length < MAX_BALLS) {
-        ball = { x, y: surface(x) - 6, r: 7, vx: 0, vy: 0, on: null, spin: 0, seed: Math.random() * 9, age: 0 }
-        balls.push(ball)
-        gather(ball)
-      }
-      if (!ball) return
-      e.preventDefault()
-      held = ball
-      held.on = null
-      held.vx = held.vy = held.age = 0
-      balls = [...balls.filter((b) => b !== ball), ball]
-      document.body.style.cursor = 'grabbing'
-      document.body.style.userSelect = 'none'
-    }
-    const move = (e: PointerEvent) => {
-      const { x, y } = point(e)
-      look = { x, y }
-      if (!held) {
-        document.body.style.cursor = !blocked(e.target) && (ballAt(x, y) || onSnow(x, y)) ? 'grab' : ''
-        return
-      }
-      // pushing downwards keeps the ball rolling along the top of the snow
-      const floor = x >= 0 && x <= width ? surface(x) - held.r * 0.6 : TOP + 40
-      const ny = Math.min(y, floor)
-      held.vx = (x - held.x) * 14
-      held.vy = (ny - held.y) * 14
-      held.spin += (x - held.x) / held.r
-      held.x = x
-      held.y = ny
-      if (x >= 0 && x <= width && ny + held.r >= surface(x) - 3) gather(held)
-    }
-    const up = () => {
-      // letting go over a ball: a smaller one stacks, a bigger one breaks
-      const b = held
-      if (b && !above(b)) {
-        const o = balls.find((t) => t !== b && !above(t) && Math.abs(t.x - b.x) < t.r
-          && b.y < t.y + t.r * 0.3 && t.y - b.y < (t.r + b.r) * 1.2)
-        if (o && b.r > o.r + 1) {
-          if (b.y < o.y - o.r * 0.3 && o.y - b.y < o.r + b.r) shatter(b)
-        } else if (o && level(o) < 2) { b.on = o; b.age = 0 }
-      }
-      held = null
-      document.body.style.cursor = document.body.style.userSelect = ''
-    }
-    const touch = (e: TouchEvent) => { if (held) e.preventDefault() }
+    const step = () => {
+      clock += DT
+      ticks++
+      // fresh snow refills bare patches but never buries the composer
+      if (ticks % 24 === 0) mound(Math.random() * snow.length, 2 + Math.random() * 3, 0.7, REST + Math.random() * 2)
+      if (ticks % 3 === 0) relax()
 
-    window.addEventListener('pointerdown', down)
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-    window.addEventListener('touchmove', touch, { passive: false })
-
-    const step = (dt: number) => {
-      if (Math.random() < dt * 4) mound(Math.random() * snow.length, 1.5 + Math.random() * 3, 0.9)
-      // bottom balls first, so stacks follow their support in the same frame
+      // bottom balls first, so a stack follows its support in the same tick
       for (const b of [...balls].sort((a, c) => level(a) - level(c))) {
-        b.age += dt
-        const turn = Math.min(1, dt * 10)
-        const yaw = look ? Math.max(-0.7, Math.min(0.7, Math.atan2(look.x - b.x, 130))) : 0
-        const pitch = look ? Math.max(-0.3, Math.min(0.35, Math.atan2(b.y - look.y, 160))) : 0
-        b.yaw = (b.yaw ?? 0) + (yaw - (b.yaw ?? 0)) * turn
-        b.pitch = (b.pitch ?? 0) + (pitch - (b.pitch ?? 0)) * turn
+        if (!balls.includes(b)) continue
+        b.squash *= 1 - 9 * DT
         if (b === held) continue
-        if (b.on) {
-          if (balls.includes(b.on) && b.on !== held && Math.abs(b.on.x - b.x) < b.on.r) {
-            const ease = Math.min(1, dt * 18)
-            b.x += (b.on.x - b.x) * ease
-            b.y += (b.on.y - (b.on.r + b.r) * 0.8 - b.y) * ease
-            continue
-          }
-          b.on = null
-          b.age = 0
-        }
-        b.vy += 1500 * dt
-        b.x += b.vx * dt
-        b.y += b.vy * dt
-        b.spin += (b.vx * dt) / b.r
-        if (b.x >= 0 && b.x <= width && b.y > surface(b.x) - b.r * 0.85) {
-          b.y = surface(b.x) - b.r * 0.85
-          b.vy = b.vy > 260 ? -b.vy * 0.18 : 0
-          b.vx *= Math.max(0, 1 - dt * 7)
-        }
-        for (const o of balls) {
-          if (o === b || o === held || foot(o) === b) continue
-          const dx = b.x - o.x, dy = b.y - o.y, gap = b.r + o.r, dist = Math.hypot(dx, dy) || 1
-          if (dist >= gap * 0.95) continue
-          if (dy < -gap * 0.35 && Math.abs(dx) < o.r * 0.85 && b.vy >= 0 && !above(o) && !above(b)) {
-            if (b.r > o.r + 1) { shatter(b); break }
-            if (level(o) < 2) {
-              b.on = o
-              b.vx = b.vy = b.age = 0
-              break
-            }
-          }
-          // otherwise the balls bump and roll apart
-          const push = (gap * 0.95 - dist) * (dx < 0 ? -1 : 1)
-          if (!b.on) b.x += push * 0.5
-          if (!o.on && !above(o)) { o.x -= push * 0.5; o.vx -= push * 4 }
-        }
+        if (b.on) perch(b, b.on)
+        else roll(b)
       }
-      balls = balls.filter((b) => b.y < TOP + 80)
+      collide()
+      for (const b of balls) if (b.y > TOP + 90) remove(b)
+
+      for (const b of balls) {
+        const yaw = pointer ? clamp(Math.atan2(pointer.x - b.x, 130), -0.7, 0.7) : 0
+        const pitch = pointer ? clamp(Math.atan2(b.y - pointer.y, 160), -0.3, 0.35) : 0
+        b.yaw += (yaw - b.yaw) * DT * 9
+        b.pitch += (pitch - b.pitch) * DT * 9
+        if (!b.on || above(b)) continue
+        if (b.wave >= 0) {
+          b.wave += DT
+          if (b.wave > WAVE) { b.wave = -1; b.nextWave = b.age + 5 + Math.random() * 4 }
+        } else if (b.age >= b.nextWave && !calm.matches && mode() !== 'reduced') startWave(b)
+      }
+
       for (const p of bits) {
-        p.vy += 900 * dt
-        p.x += p.vx * dt
-        p.y += p.vy * dt
+        p.vy += 900 * DT
+        p.x += p.vx * DT
+        p.y += p.vy * DT
       }
       bits = bits.filter((p) => {
         const landed = p.vy > 0 && p.x >= 0 && p.x <= width && p.y >= surface(p.x)
         if (landed) mound(p.x / STEP, 2, p.give)
-        return !landed && p.y < TOP + 40
+        return !landed && p.y < TOP + BELOW
       })
     }
 
-    const stroke = (color: string, w: number, ...p: number[]) => {
-      ctx.strokeStyle = color
-      ctx.lineWidth = w
-      ctx.beginPath()
-      ctx.moveTo(p[0], p[1])
-      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1])
-      ctx.stroke()
-    }
+    /* ───────────── drawing ───────────── */
+
+    let white = '', shade = '', edge = '', twig = ''
+
     const oval = (x: number, y: number, rx: number, ry: number, color: string) => {
       ctx.fillStyle = color
       ctx.beginPath()
-      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
+      ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2)
       ctx.fill()
     }
-
-    // matte snow: nearly flat, with a soft falloff towards the lower edge
-    const drawBall = (b: Ball) => {
-      const shade = ctx.createRadialGradient(b.x - b.r * 0.25, b.y - b.r * 0.35, b.r * 0.3, b.x, b.y, b.r * 1.08)
-      shade.addColorStop(0, '#f3f4f5')
-      shade.addColorStop(0.7, '#ebecee')
-      shade.addColorStop(1, '#dadde3')
-      ctx.fillStyle = shade
+    const line = (x1: number, y1: number, x2: number, y2: number, w: number) => {
+      ctx.lineWidth = w
       ctx.beginPath()
-      for (let i = 0; i < 64; i++) {
-        const a = (i / 64) * Math.PI * 2, t = a - b.spin
-        const r = b.r * (1 + 0.014 * Math.sin(t * 3 + b.seed) + 0.008 * Math.sin(t * 5 + b.seed * 2))
-        ctx.lineTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r * 0.97)
-      }
-      ctx.fill()
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
+      ctx.stroke()
     }
 
-    const arms = ({ x, y, r }: Ball) => {
-      for (const s of [-1, 1]) {
-        const ex = x + s * r * 1.55, ey = y - r * 0.42
-        stroke('#3b3a3d', Math.max(2, r * 0.13), x + s * r * 0.78, y - r * 0.02, ex, ey)
-        const fx = x + s * r * 1.28, fy = y - r * 0.29
-        stroke('#3b3a3d', Math.max(1.4, r * 0.08), fx, fy, fx + s * r * 0.04, fy - r * 0.34)
-        stroke('#3b3a3d', Math.max(1.4, r * 0.08), fx, fy, fx + s * r * 0.34, fy + r * 0.04)
+    const drawSnow = () => {
+      const crest = () => {
+        ctx.moveTo(0, TOP + corner(0))
+        for (let i = 0; i < snow.length - 1; i++) {
+          const x = i * STEP, next = x + STEP
+          ctx.quadraticCurveTo(x, surface(x), (x + next) / 2, (surface(x) + surface(next)) / 2)
+        }
+        ctx.lineTo(width, TOP + corner(width))
       }
+      const fill = ctx.createLinearGradient(0, TOP - 16, 0, TOP + 5)
+      fill.addColorStop(0, white)
+      fill.addColorStop(1, shade)
+      ctx.fillStyle = fill
+      ctx.beginPath()
+      crest()
+      for (let x = width; x >= 0; x -= STEP) ctx.lineTo(x, TOP + corner(x) + 3)
+      ctx.fill()
+      if (!edge) return
+      ctx.strokeStyle = edge
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      crest()
+      ctx.stroke()
     }
-    const scarf = ({ x, y, r }: Ball) => {
-      const top = y - r * 0.7
-      const tail = (color: string) => {
-        ctx.fillStyle = color
-        ctx.beginPath()
-        ctx.moveTo(x + r * 0.2, top + r * 0.12)
-        ctx.lineTo(x + r * 0.5, top + r * 0.1)
-        ctx.lineTo(x + r * 0.6, top + r * 0.95)
-        ctx.lineTo(x + r * 0.32, top + r * 0.99)
-        ctx.fill()
+
+    const drawBall = (b: Ball) => {
+      ctx.save()
+      ctx.translate(b.x, b.y + b.r * b.squash)
+      ctx.scale(1 + b.squash, 1 - b.squash)
+      const fill = ctx.createRadialGradient(-b.r * 0.3, -b.r * 0.4, b.r * 0.2, 0, 0, b.r * 1.15)
+      fill.addColorStop(0, white)
+      fill.addColorStop(0.62, white)
+      fill.addColorStop(1, shade)
+      ctx.fillStyle = fill
+      ctx.beginPath()
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2, t = a - b.spin
+        const r = b.r * (1 + 0.022 * Math.sin(t * 3 + b.seed) + 0.013 * Math.sin(t * 5 + b.seed * 2.3))
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.97)
       }
-      const band = (color: string, w: number, dy: number) => {
-        ctx.strokeStyle = color
-        ctx.lineWidth = w
-        ctx.beginPath()
-        ctx.moveTo(x - r * 0.64, top + dy - r * 0.04)
-        ctx.quadraticCurveTo(x, top + dy + r * 0.3, x + r * 0.64, top + dy - r * 0.04)
+      ctx.closePath()
+      ctx.fill()
+      if (edge) {
+        ctx.strokeStyle = edge
+        ctx.lineWidth = 1
         ctx.stroke()
       }
-      tail('#c8583f')
-      band('#b94f39', r * 0.32, r * 0.04)
-      band('#da6e52', r * 0.29, 0)
+      ctx.restore()
     }
-    // the head is treated as a sphere: features are placed on it and rotate towards the pointer
-    const face = (b: Ball) => {
-      // pops in shortly after the head lands
-      const t = Math.min(1, Math.max(0, (b.age - 0.35) / 0.25))
+
+    // twig arm with a three-finger hand; `lift` 0..1 raises it to wave
+    const drawArm = (n: Ball, side: number, grow: number, lift: number, swing: number) => {
+      const len = n.r * 0.95 * grow
+      ctx.save()
+      ctx.translate(n.x + side * n.r * 0.86, n.y - n.r * 0.06)
+      ctx.scale(side, 1)
+      ctx.rotate(-0.42 - 0.62 * lift + swing)
+      ctx.strokeStyle = twig
+      line(0, 0, len, 0, Math.max(1.8, n.r * 0.13))
+      const w = Math.max(1.3, n.r * 0.085)
+      line(len * 0.66, 0, len * 0.9, -n.r * 0.3 * grow, w)
+      line(len * 0.72, 0, len * 1.02, n.r * 0.22 * grow, w)
+      line(len, 0, len * 1.2, -n.r * 0.06 * grow, w)
+      ctx.restore()
+    }
+
+    const drawScarf = (top: Ball) => {
+      const alpha = ease((top.age - 0.55) / 0.35)
+      if (!alpha) return
+      const { x, r } = top, y = top.y + r * 0.8
+      const band = (color: string, dy: number) => {
+        ctx.strokeStyle = color
+        ctx.lineWidth = r * 0.34
+        ctx.beginPath()
+        ctx.moveTo(x - r * 0.74, y - r * 0.1 + dy)
+        ctx.quadraticCurveTo(x, y + r * 0.26 + dy, x + r * 0.74, y - r * 0.1 + dy)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = alpha
+      ctx.save()
+      ctx.translate(x + r * 0.36, y + r * 0.08)
+      ctx.rotate(Math.sin(clock * 1.7 + top.seed) * 0.05 + (top.wave >= 0 ? Math.sin(top.wave * 15) * 0.07 : 0) - 0.08)
+      ctx.fillStyle = '#c55f49'
+      ctx.fillRect(-r * 0.17, 0, r * 0.36, r * 1.15)
+      ctx.restore()
+      band('#b9533f', r * 0.05)
+      band('#dc7459', 0)
+      ctx.globalAlpha = 1
+    }
+
+    // the head is treated as a sphere, so eyes and nose turn towards the pointer
+    const drawFace = (top: Ball) => {
+      const t = ease((top.age - 0.35) / 0.25)
       if (!t) return
-      const r = b.r * (1 + Math.sin(t * Math.PI) * 0.15), yaw = b.yaw ?? 0, pitch = b.pitch ?? 0
+      const r = top.r * (1 + Math.sin(t * Math.PI) * 0.12)
       const on = (az: number, el: number, out = 1) => ({
-        x: b.x + Math.sin(az + yaw) * Math.cos(el + pitch) * r * out,
-        y: b.y - Math.sin(el + pitch) * r * out,
+        x: top.x + Math.sin(az + top.yaw) * Math.cos(el + top.pitch) * r * out,
+        y: top.y - Math.sin(el + top.pitch) * r * out,
       })
+      const open = (clock + top.seed) % 4.2 < 0.13 ? 0.15 : 1
       for (const s of [-1, 1]) {
         const eye = on(s * 0.4, 0.22)
-        oval(eye.x, eye.y, r * 0.11 * t * Math.max(0.35, Math.cos(s * 0.4 + yaw)), r * 0.12 * t, '#35383e')
+        oval(eye.x, eye.y, r * 0.11 * t * Math.max(0.35, Math.cos(s * 0.4 + top.yaw)), r * 0.12 * t * open, '#30343c')
       }
-      const root = on(0, -0.1), tip = on(0, -0.1, 1 + 0.8 * t)
-      tip.y += r * 0.16
-      const dx = tip.x - root.x, dy = tip.y - root.y, len = Math.hypot(dx, dy) || 1, half = r * 0.16 * t
+      const base = on(0, -0.08), tip = on(0, -0.08, 1 + 0.8 * t)
+      tip.y += r * 0.14
+      const dx = tip.x - base.x, dy = tip.y - base.y, len = Math.hypot(dx, dy) || 1, half = r * 0.16 * t
       const nx = (-dy / len) * half, ny = (dx / len) * half
-      ctx.fillStyle = '#e47a4c'
+      ctx.fillStyle = '#e8804d'
       ctx.beginPath()
-      ctx.moveTo(root.x + nx, root.y + ny)
+      ctx.moveTo(base.x + nx, base.y + ny)
       ctx.lineTo(tip.x, tip.y)
-      ctx.lineTo(root.x - nx, root.y - ny)
+      ctx.lineTo(base.x - nx, base.y - ny)
       ctx.fill()
-      oval(root.x, root.y, half, half, '#e47a4c')
+      oval(base.x, base.y, half, half, '#e8804d')
     }
 
     const draw = () => {
+      if (!width) return
       const dark = document.documentElement.classList.contains('dark')
-      ctx.clearRect(-PAD, 0, width + PAD * 2, TOP + 40)
+      white = dark ? '#e9edf3' : '#ffffff'
+      shade = dark ? '#cfd6e4' : '#dde6f6'
+      edge = dark ? '' : 'rgba(60,100,170,.3)'
+      twig = dark ? '#8a6a55' : '#4f3d34'
+
+      ctx.clearRect(-PAD, 0, width + PAD * 2, TOP + BELOW)
       ctx.lineCap = 'round'
-      ctx.shadowColor = dark ? 'transparent' : 'rgba(40,60,110,.3)'
-      ctx.shadowBlur = 6
-      ctx.fillStyle = '#e9ebee'
-      ctx.beginPath()
-      ctx.moveTo(0, TOP + corner(0))
-      for (let i = 0; i < snow.length - 1; i++) {
-        const x = i * STEP, next = x + STEP
-        ctx.quadraticCurveTo(x, surface(x), (x + next) / 2, (surface(x) + surface(next)) / 2)
-      }
-      for (let x = width; x >= 0; x -= STEP) ctx.lineTo(x, TOP + corner(x) + 3)
-      ctx.fill()
-      for (const p of bits) oval(p.x, p.y, p.r, p.r * 0.85, '#ebecee')
-      const columns = balls.filter((b) => !b.on)
-      for (const base of columns) {
+      drawSnow()
+      for (const p of bits) oval(p.x, p.y, p.r, p.r * 0.85, white)
+
+      for (const base of balls) {
+        if (base.on) continue
         const stack = [base]
         for (let next = above(base); next; next = above(next)) stack.push(next)
-        // each ball casts a soft shadow on the one below, which gives the joints depth
-        if (stack.length > 1) oval(base.x, base.y + base.r * 0.84, base.r * 0.92, base.r * 0.2, '#e9ebee')
         stack.forEach((b, i) => {
-          if (i) {
-            ctx.shadowColor = 'rgba(55,65,90,.3)'
-            ctx.shadowBlur = 8
-            ctx.shadowOffsetY = 3
-          }
-          const lean = i && i === stack.length - 1 ? (b.yaw ?? 0) * b.r * 0.1 : 0
-          b.x += lean
+          // soft contact shadow where one ball sits on another
+          if (i) oval(b.x, b.y + b.r * 0.84, b.r * 0.8, b.r * 0.27, 'rgba(60,75,110,.17)')
           drawBall(b)
-          b.x -= lean
-          ctx.shadowOffsetY = 0
         })
         if (stack.length < 2) continue
-        ctx.shadowColor = 'transparent'
-        const neck = stack[stack.length - 2]
-        arms(neck)
-        if (stack.length > 2) scarf(neck)
-        face(stack[stack.length - 1])
-        ctx.shadowColor = dark ? 'transparent' : 'rgba(40,60,110,.3)'
+
+        const top = stack[stack.length - 1], neck = stack[stack.length - 2]
+        const grow = ease((top.age - 0.7) / 0.3)
+        const w = top.wave
+        const lift = w < 0 ? 0 : ease(w / 0.3) * ease((WAVE - w) / 0.35)
+        if (stack.length > 2) drawScarf(top)
+        for (const s of [-1, 1]) {
+          const waving = s === top.side ? lift : 0
+          if (grow) drawArm(neck, s, grow, waving, Math.sin(w * Math.PI * 5) * 0.34 * waving)
+        }
+        drawFace(top)
       }
     }
 
-    const frame = (now: number) => {
-      step(Math.max(0, Math.min(0.033, (now - last) / 1000)))
-      last = now
-      draw()
-      raf = requestAnimationFrame(frame)
+    /* ───────────── pointer ───────────── */
+
+    const setCursor = (value: string) => {
+      if (value === cursor) return
+      cursor = document.body.style.cursor = value
     }
-    raf = requestAnimationFrame(frame)
+    const local = (e: PointerEvent) => {
+      const r = box.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top + TOP }
+    }
+    const ballAt = (x: number, y: number) => [...balls].reverse().find((b) => Math.hypot(b.x - x, b.y - y) < b.r + 6)
+    const onSnow = (x: number, y: number) =>
+      x >= 0 && x <= width && y > surface(x) - 9 && y < TOP + corner(x) + 4 && depth(x) > FILM + 1.5
+    const blocked = (t: EventTarget | null) =>
+      !(t instanceof Element) || !area.contains(t) || !!t.closest('button,a,input,textarea,select,label,[role="button"]')
+
+    const grab = (b: Ball) => {
+      held = b
+      press = null
+      topple(b)
+      b.on = null
+      b.vx = b.vy = b.age = 0
+      b.wave = -1
+      balls = [...balls.filter((t) => t !== b), b]
+      setCursor('grabbing')
+      document.body.style.userSelect = 'none'
+    }
+
+    const drag = (b: Ball, x: number, y: number) => {
+      // walk there in small hops so a fast swipe still collects snow along the way
+      const hops = Math.max(1, Math.ceil(Math.abs(x - b.x) / b.r))
+      const fromX = b.x, fromY = b.y
+      for (let i = 1; i <= hops; i++) {
+        const nextX = fromX + ((x - fromX) * i) / hops
+        const nextY = fromY + ((y - fromY) * i) / hops
+        const inside = nextX >= 0 && nextX <= width
+        b.spin += (nextX - b.x) / b.r
+        b.x = nextX
+        // pushing down keeps the ball rolling along the top of the snow
+        b.y = Math.min(nextY, inside ? surface(nextX) - b.r * 0.6 : TOP + BELOW)
+        if (inside && b.y + b.r >= surface(nextX) - 3) gather(b)
+      }
+    }
+
+    const release = (now: number, throwIt: boolean) => {
+      const b = held
+      if (!b) return
+      held = null
+      document.body.style.userSelect = ''
+      setCursor('')
+      // throw speed comes from the last moments of the drag
+      const recent = trail.filter((p) => now - p.t < 90)
+      b.vx = b.vy = 0
+      if (throwIt && recent.length > 1) {
+        const a = recent[0], z = recent[recent.length - 1], span = Math.max(16, z.t - a.t) / 1000
+        b.vx = clamp((z.x - a.x) / span, -MAX_THROW, MAX_THROW)
+        b.vy = clamp((z.y - a.y) / span, -MAX_THROW, MAX_THROW)
+      }
+      if (Math.hypot(b.vx, b.vy) > 260) return
+      // set down gently over another ball: stack it straight away
+      const o = balls.find((t) => t !== b && !above(t) && Math.abs(t.x - b.x) < t.r * 0.95
+        && b.y < t.y - t.r * 0.3 && t.y - b.y < (t.r + b.r) * 1.3)
+      if (o) land(b, o)
+    }
+
+    const down = (e: PointerEvent) => {
+      if (!activeRef.current || mode() === 'off' || e.button !== 0 || !e.isPrimary || blocked(e.target)) return
+      const { x, y } = local(e)
+      pointer = { x, y }
+      trail = [{ x, y, t: e.timeStamp }]
+      const hit = ballAt(x, y)
+      if (hit) press = { ball: hit, x, y }
+      else if (onSnow(x, y) && balls.length < MAX_BALLS) {
+        const b = makeBall(x, surface(x) - 5)
+        balls.push(b)
+        gather(b)
+        grab(b)
+      } else return
+      e.preventDefault()
+    }
+
+    const move = (e: PointerEvent) => {
+      if (!activeRef.current || mode() === 'off') return
+      const { x, y } = local(e)
+      pointer = { x, y }
+      stirred = performance.now()
+      trail.push({ x, y, t: e.timeStamp })
+      if (trail.length > 30) trail.shift()
+      // a small wiggle is still a tap; only a real drag picks the ball up
+      if (press && Math.hypot(x - press.x, y - press.y) > 4) grab(press.ball)
+      if (held) return drag(held, x, y)
+
+      const free = !blocked(e.target)
+      const hit = free ? ballAt(x, y) : undefined
+      setCursor(hit || (free && onSnow(x, y)) ? 'grab' : '')
+      const top = hit ? head(hit) : null
+      if (top && top !== hovered && top.on && top.age > 1.2) startWave(top)
+      hovered = top
+    }
+
+    const up = (e: PointerEvent) => {
+      if (press) {
+        const top = head(press.ball)
+        press = null
+        // tapping a snowman: it waves and does a little hop
+        if (top.on) {
+          startWave(top)
+          foot(top).vy = -230
+        }
+      }
+      release(e.timeStamp, true)
+    }
+    const cancel = (e: PointerEvent) => { press = null; release(e.timeStamp, false) }
+    const touch = (e: TouchEvent) => { if (held || press) e.preventDefault() }
+
+    /* ───────────── loop, sizing, lifecycle ───────────── */
+
+    const busy = (now: number) => held || bits.length || now - stirred < 600
+      || balls.some((b) => Math.abs(b.vx) + Math.abs(b.vy) > 3 || b.wave >= 0 || b.squash > 0.005 || (b.on && b.age < 1.3))
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
+      lag += clamp((now - last) / 1000, 0, 0.05)
+      last = now
+      if (mode() === 'off') { lag = 0; return }
+      // fixed time step: same physics on 60 Hz and 144 Hz screens
+      for (; lag >= DT; lag -= DT) step()
+      // nothing moving? redraw at a lazy 20 fps to save battery
+      if (!busy(now) && now - drawn < 50) return
+      drawn = now
+      draw()
+    }
+
+    sync.current = () => {
+      cancelAnimationFrame(raf)
+      if (activeRef.current) {
+        last = performance.now()
+        lag = 0
+        raf = requestAnimationFrame(frame)
+      } else {
+        press = null
+        release(performance.now(), false)
+        setCursor('')
+      }
+    }
+
+    const resize = () => {
+      const w = box.offsetWidth, dpr = Math.min(2, window.devicePixelRatio || 1)
+      if (!w) return
+      radius = parseFloat(getComputedStyle(box.firstElementChild ?? box).borderTopLeftRadius) || 24
+      if (w === width && dpr === ratio) return
+      ratio = dpr
+      el.width = Math.round((w + PAD * 2) * dpr)
+      el.height = Math.round((TOP + BELOW) * dpr)
+      el.style.width = `${w + PAD * 2}px`
+      el.style.height = `${TOP + BELOW}px`
+      ctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, 0)
+
+      const from: Scene | null = width ? { width, snow, balls } : saved
+      const count = Math.floor(w / STEP) + 1
+      width = w
+      if (from) {
+        const scale = w / from.width
+        snow = Array.from({ length: count }, (_, i) =>
+          from.snow[Math.round((i / (count - 1 || 1)) * (from.snow.length - 1))] ?? REST)
+        balls = from.balls
+        for (const b of balls) b.x *= scale
+      } else {
+        snow = Array(count).fill(REST - 1.5)
+        for (let i = 0; i < w / 30; i++) mound(Math.random() * count, 3 + Math.random() * 8, 0.8 + Math.random() * 2.4)
+      }
+      draw()
+    }
+
+    const observer = new ResizeObserver(resize)
+    observer.observe(box)
+    resize()
+    sync.current()
+
+    window.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', touch, { passive: false })
 
     return () => {
       cancelAnimationFrame(raf)
       observer.disconnect()
-      up()
+      release(performance.now(), false)
+      setCursor('')
+      sync.current = () => {}
+      if (width) saved = { width, snow, balls }
       window.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointercancel', cancel)
       window.removeEventListener('touchmove', touch)
     }
   }, [])
 
   return (
     <div ref={wrap} className="relative">
+      {/* keep the composer first: its corner radius shapes the snow */}
       {children}
-      <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute z-10 max-w-none" style={{ left: -PAD, top: -TOP }} />
+      <canvas ref={canvas} aria-hidden="true" className="omen-snow pointer-events-none absolute z-10 max-w-none transition-opacity duration-500"
+        style={{ left: -PAD, top: -TOP, opacity: active ? 1 : 0 }} />
+      <style>{CSS}</style>
     </div>
   )
 }
 
-/** Light falling flakes behind the welcome screen. */
-export function Snowfall() {
+/** Light falling flakes. Place inside a `relative` parent. Pure CSS, so it costs almost nothing. */
+export function Snowfall({ active = true }: { active?: boolean }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden motion-reduce:hidden">
-      <style>{'@keyframes omen-flake{to{transform:translate(30px,110vh)}}'}</style>
-      {Array.from({ length: 90 }, (_, i) => (
-        <span key={i} className="absolute -top-2 rounded-full bg-slate-400/60 dark:bg-white/60"
-          style={{ left: `${(i * 37) % 100}%`, width: 2 + (i % 3), height: 2 + (i % 3), animation: `omen-flake ${9 + (i % 7) * 2}s linear ${-((i * 13) % 20)}s infinite` }} />
+    <div aria-hidden="true" className="omen-snow omen-flakes pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-500 motion-reduce:hidden"
+      style={{ opacity: active ? 1 : 0 }}>
+      <style>{CSS}</style>
+      {Array.from({ length: 70 }, (_, i) => (
+        <span key={i} className="absolute top-0 bg-slate-400/60 dark:bg-white/50"
+          style={{
+            left: `${(i * 37 + (i % 7) * 1.3) % 100}%`,
+            width: 2 + (i % 3),
+            height: 2 + ((i * 2) % 3),
+            borderRadius: i % 2 ? '40% 60% 55% 45%' : '55% 45% 40% 60%',
+            animation: `omen-fall ${11 + (i % 7) * 2.3}s linear ${-((i * 13) % 27)}s infinite`,
+            animationPlayState: active ? 'running' : 'paused',
+          }} />
       ))}
     </div>
   )

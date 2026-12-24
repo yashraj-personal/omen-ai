@@ -4,7 +4,7 @@ import { BookOpen, Code2, Heart, Lightbulb, MessageCircle, RefreshCw, Snowflake 
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { OmenCoder, OmenMascot } from './mascot'
-import { SnowPile, Snowfall } from './snow'
+import { SnowPile } from './snow'
 
 const SUGGESTIONS = [
   { icon: Heart, title: "Let's talk", subtitle: 'I’m here for whatever’s on your mind', prompt: 'Yaar, let’s talk. I have something on my mind.' },
@@ -17,13 +17,12 @@ const SUGGESTIONS = [
   { icon: Heart, title: 'I have something to ask', subtitle: 'Start wherever feels right', prompt: 'I have something to ask you.' },
 ]
 
-export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void }) {
+export function Welcome({ name, coding, onPick, children, conversations, onSelectConversation, snowing }: { name: string; coding: boolean; onPick: (prompt: string) => void; children: React.ReactNode; conversations: { id: string; title: string; updatedAt: number; messages: unknown[] }[]; onSelectConversation: (id: string) => void; snowing: boolean }) {
   const [suggestionOffset, setSuggestionOffset] = useState(0)
   const visibleSuggestions = Array.from({ length: 4 }, (_, index) => SUGGESTIONS[(suggestionOffset + index) % SUGGESTIONS.length])
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 py-8 sm:py-12">
-      <Snowfall />
       <div className="mb-4">
         {coding ? <OmenCoder size={112} /> : <OmenMascot size={112} priority />}
       </div>
@@ -35,7 +34,7 @@ export function Welcome({ name, coding, onPick, children, conversations, onSelec
       </motion.div>
 
       <motion.div data-omen-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.5 }} className="mt-10 w-full">
-        <SnowPile>{children}</SnowPile>
+        <SnowPile active={snowing}>{children}</SnowPile>
       </motion.div>
 
       {conversations.length > 0 && <section className="mt-7 w-full" aria-label="Recent conversations"><div className="mb-2 flex items-center justify-between"><h2 className="text-xs font-medium tracking-wide text-muted-foreground">PICK UP WHERE YOU LEFT OFF</h2><MessageCircle className="size-3.5 text-muted-foreground" aria-hidden="true" /></div><ul className="flex flex-col divide-y divide-border/50">{conversations.slice(0, 3).map((conversation) => <li key={conversation.id}><button type="button" onClick={() => onSelectConversation(conversation.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left text-sm transition-colors hover:bg-accent/50"><span className="truncate">{conversation.title}</span><span className="shrink-0 text-xs text-muted-foreground">{new Date(conversation.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></button></li>)}</ul></section>}
